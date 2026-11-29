@@ -1,8 +1,13 @@
 package dev.netlab;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -22,7 +27,14 @@ public final class NetLab {
     public static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,ID);
     public static final DeferredHolder<ArmorMaterial,ArmorMaterial> GOGGLES_MATERIAL=MATERIALS.register("diagnostic_goggles",()->new ArmorMaterial(java.util.Map.of(ArmorItem.Type.HELMET,0),0,net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,()->net.minecraft.world.item.crafting.Ingredient.of(Items.GLASS),java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID,"diagnostic_goggles"))),0,0));
     public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
+    public static final ResourceKey<CreativeModeTab> EQUIPMENT_TAB=ResourceKey.create(Registries.CREATIVE_MODE_TAB,ResourceLocation.fromNamespaceAndPath(ID,"equipment"));
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS=DeferredRegister.create(Registries.MENU,ID);
+    public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES=DeferredRegister.create(Registries.RECIPE_TYPE,ID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS=DeferredRegister.create(Registries.RECIPE_SERIALIZER,ID);
+    public static final DeferredHolder<RecipeType<?>,RecipeType<ModuleAssemblyRecipe>> MODULE_ASSEMBLY_TYPE=
+            RECIPE_TYPES.register("module_assembly",()->RecipeType.simple(ResourceLocation.fromNamespaceAndPath(ID,"module_assembly")));
+    public static final DeferredHolder<RecipeSerializer<?>,RecipeSerializer<ModuleAssemblyRecipe>> MODULE_ASSEMBLY_SERIALIZER=
+            RECIPE_SERIALIZERS.register("module_assembly",()->ModuleAssemblyRecipe.SERIALIZER);
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> COMPONENTS=DeferredRegister.create(Registries.DATA_COMPONENT_TYPE,ID);
     public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,net.minecraft.core.component.DataComponentType<net.minecraft.nbt.CompoundTag>> CONFIGURATION=COMPONENTS.register("configuration",()->net.minecraft.core.component.DataComponentType.<net.minecraft.nbt.CompoundTag>builder().persistent(net.minecraft.nbt.CompoundTag.CODEC).networkSynchronized(net.minecraft.network.codec.StreamCodec.of((buffer,value)->{},buffer->new net.minecraft.nbt.CompoundTag())).build());
     public static final DeferredBlock<net.minecraft.world.level.block.Block> CISCIUM_BLOCK=materialBlock("ciscium_block",()->new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.COLOR_CYAN).strength(5,6).sound(net.minecraft.world.level.block.SoundType.METAL).requiresCorrectToolForDrops()));
@@ -31,6 +43,9 @@ public final class NetLab {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> DEEPSLATE_CISCIUM_ORE=materialBlock("deepslate_ciscium_ore",()->new net.minecraft.world.level.block.DropExperienceBlock(net.minecraft.util.valueproviders.UniformInt.of(2,5),BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.DEEPSLATE).strength(4.5f,3).sound(net.minecraft.world.level.block.SoundType.DEEPSLATE).requiresCorrectToolForDrops()));
     public static final DeferredBlock<ModuleAssemblerBlock> MODULE_ASSEMBLER=BLOCKS.register("module_assembler",()->new ModuleAssemblerBlock(BlockBehaviour.Properties.of().strength(3).sound(net.minecraft.world.level.block.SoundType.METAL).requiresCorrectToolForDrops()));
     public static final DeferredItem<BlockItem> MODULE_ASSEMBLER_ITEM=ITEMS.registerSimpleBlockItem("module_assembler",MODULE_ASSEMBLER);
+    public static final DeferredBlock<ProjectorBlock> PROJECTOR=BLOCKS.register("projector",()->new ProjectorBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion()));
+    public static final DeferredItem<BlockItem> PROJECTOR_ITEM=ITEMS.registerSimpleBlockItem("projector",PROJECTOR);
+    public static final Supplier<BlockEntityType<ProjectorEntity>> PROJECTOR_ENTITY=BES.register("projector",()->BlockEntityType.Builder.of(ProjectorEntity::new,PROJECTOR.get()).build(null));
     public static final DeferredItem<Item> RAW_CISCIUM=ITEMS.register("raw_ciscium",()->new Item(new Item.Properties()));
     public static final DeferredItem<Item> CISCIUM_INGOT=ITEMS.register("ciscium_ingot",()->new Item(new Item.Properties()));
     public static final DeferredItem<Item> BASIC_BOARD=ITEMS.register("basic_circuit_board",()->new Item(new Item.Properties()));
@@ -85,7 +100,10 @@ public final class NetLab {
         CONFIG=b.build();
     }
     private static DeferredBlock<DeviceBlock> device(String name,String kind,boolean rack) {
-        var block=BLOCKS.register(name,()->new DeviceBlock(BlockBehaviour.Properties.of().strength(2).noOcclusion(),kind,rack));
+        var block=BLOCKS.register(name,()->{
+            var properties=BlockBehaviour.Properties.of().strength(2).noOcclusion();
+            return name.equals("rack")?new RackBlock(properties):new DeviceBlock(properties,kind,rack);
+        });
         if(name.equals("laptop"))ITEMS.register(name,()->new LaptopItem(block.get(),new Item.Properties()));
         else if(!name.startsWith("rack_")) ITEMS.registerSimpleBlockItem(name,block);
         return block;
@@ -93,13 +111,23 @@ public final class NetLab {
     private static DeferredBlock<net.minecraft.world.level.block.Block> materialBlock(String name,Supplier<net.minecraft.world.level.block.Block> factory){
         var block=BLOCKS.register(name,factory);ITEMS.registerSimpleBlockItem(name,block);return block;
     }
+    private static void creativeItems(CreativeModeTab.Output output) {
+        for(var item:java.util.List.<Supplier<? extends ItemLike>>of(GUIDE,CISCIUM_ORE,DEEPSLATE_CISCIUM_ORE,RAW_CISCIUM,CISCIUM_INGOT,
+            CISCIUM_BLOCK,VKUSNO_BLOCK,BASIC_BOARD,ADVANCED_BOARD,MEMORY_CARD,MODULE_ASSEMBLER,PROJECTOR,
+            PORTABLE_TERMINAL,ENERGY_CABINET,CREATIVE_SOURCE,POWER_CABLE,SCREWDRIVER,ROUTER,SWITCH,PC,LAPTOP,
+            ACCESS_POINT,TRAFFIC_CONTROLLER,RACK,GOGGLES))output.accept(item.get());
+        CABLE_ITEMS.values().forEach(item->output.accept(item.get()));
+        MODULE_ITEMS.values().forEach(item->output.accept(item.get()));
+        EXTRA_MODULE_ITEMS.forEach(item->output.accept(item.get()));
+        output.accept(RACK_SUPPLY.get());
+        CreativeSections.addAddonItems(output);
+    }
     public NetLab(IEventBus bus,ModContainer container) {
         dev.netlab.api.RackDevices.register("router",ROUTER);dev.netlab.api.RackDevices.register("switch",SWITCH);dev.netlab.api.RackDevices.register("traffic",TRAFFIC_CONTROLLER);
         BLOCKS.register(bus);ITEMS.register(bus);BES.register(bus);MATERIALS.register(bus);MENUS.register(bus);COMPONENTS.register(bus);
-        TABS.register("equipment",()->CreativeModeTab.builder().title(Component.literal("NetLab")).icon(()->ROUTER.get().asItem().getDefaultInstance())
-            .displayItems((p,o)->{o.accept(GUIDE.get());o.accept(CISCIUM_ORE.get());o.accept(DEEPSLATE_CISCIUM_ORE.get());o.accept(RAW_CISCIUM.get());o.accept(CISCIUM_INGOT.get());o.accept(CISCIUM_BLOCK.get());o.accept(VKUSNO_BLOCK.get());o.accept(BASIC_BOARD.get());o.accept(ADVANCED_BOARD.get());o.accept(MEMORY_CARD.get());o.accept(MODULE_ASSEMBLER.get());o.accept(PORTABLE_TERMINAL.get());o.accept(ENERGY_CABINET.get());o.accept(CREATIVE_SOURCE.get());o.accept(POWER_CABLE.get());o.accept(SCREWDRIVER.get());o.accept(ROUTER.get());o.accept(SWITCH.get());o.accept(PC.get());o.accept(LAPTOP.get());o.accept(ACCESS_POINT.get());o.accept(TRAFFIC_CONTROLLER.get());o.accept(RACK.get());CABLE_ITEMS.values().forEach(item->o.accept(item.get()));o.accept(GOGGLES.get());}).build());
-        TABS.register("modules",()->CreativeModeTab.builder().title(Component.translatable("itemGroup.netlab.modules")).icon(()->MODULE_ITEMS.values().iterator().next().get().getDefaultInstance())
-            .displayItems((p,o)->{MODULE_ITEMS.values().forEach(item->o.accept(item.get()));EXTRA_MODULE_ITEMS.forEach(item->o.accept(item.get()));o.accept(RACK_SUPPLY.get());}).build());
+        RECIPE_TYPES.register(bus);RECIPE_SERIALIZERS.register(bus);
+        TABS.register(EQUIPMENT_TAB.location().getPath(),()->CreativeModeTab.builder().title(Component.literal("NetLab"))
+            .icon(()->ROUTER.get().asItem().getDefaultInstance()).displayItems((parameters,output)->creativeItems(output)).build());
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Demo::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CableInteraction::onBlock);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CableInteraction::onAir);

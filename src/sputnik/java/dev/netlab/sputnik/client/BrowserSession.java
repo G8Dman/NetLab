@@ -2,6 +2,7 @@ package dev.netlab.sputnik.client;
 
 import dev.netlab.sputnik.*;
 import dev.netlab.sputnik.core.*;
+import dev.netlab.ProjectorHdmi;
 import de.keksuccino.rinku.Rinku;
 import org.cef.*;
 import org.cef.browser.*;
@@ -20,6 +21,8 @@ public final class BrowserSession implements AutoCloseable {
     public static BrowserSession current;public final BlockPos pc;public String gateway="";public volatile String status="";public volatile WebBrowser browser;public volatile boolean mute;
     private final Set<Integer> streamIds=ConcurrentHashMap.newKeySet();
     private SocksProxy proxy;private CefClient cef;private CefRequestContext context;private int ticks,audioSequence;private final Map<Integer,CompletableFuture<Void>> opens=new ConcurrentHashMap<>();private final Map<Integer,ConcurrentLinkedQueue<CompletableFuture<Void>>> writes=new ConcurrentHashMap<>();private volatile boolean closed,ready;private volatile String pendingUrl="about:blank";
+    private boolean hdmiRequested,hdmiEnabled;
+    private byte[] lastProjection;
     public BrowserSession(BlockPos pc){this.pc=pc.immutable();}
     private void send(int id,String op,String host,int port,byte[] bytes){var mc=Minecraft.getInstance();mc.execute(()->{if(mc.getConnection()!=null&&!closed)PacketDistributor.sendToServer(new SputnikPackets.Tunnel(pc,id,op,gateway,host,port,bytes));});}
     public void start(){if(browser!=null)return;if(!Rinku.isInitialized())throw new IllegalStateException("Chromium ещё не готов. Дождись загрузки Rinku при запуске игры");try{
@@ -43,7 +46,37 @@ public final class BrowserSession implements AutoCloseable {
     }catch(RuntimeException e){status="Не удалось подключить Chromium: "+e.getMessage();if(browser!=null)browser.error=status;}}
     public void navigate(String url){if(browser==null)start();String target=url.strip();if(!target.contains(":"))target="https://"+target;if(!WebBrowser.allowed(target))throw new IllegalArgumentException("Адрес HTTP или HTTPS");browser.error="";pendingUrl=target;if(ready)browser.loadURL(target);}
     public static void receive(SputnikPackets.Reply q){var s=current;if(s==null||s.closed||!s.streamIds.contains(q.id()))return;switch(q.op()){case "OPEN"->{var f=s.opens.remove(q.id());if(f!=null)f.complete(null);}case "ACK"->{var queue=s.writes.get(q.id());var f=queue==null?null:queue.poll();if(f!=null)f.complete(null);}case "DATA"->{if(s.proxy!=null)s.proxy.receive(q.id(),q.data(),()->s.send(q.id(),"ACK","",0,new byte[0]));}case "EOF"->{if(s.proxy!=null)s.proxy.eof(q.id());}case "ERROR"->{s.status=q.status();var error=new java.io.IOException(q.status());var f=s.opens.remove(q.id());if(f!=null)f.completeExceptionally(error);var queue=s.writes.remove(q.id());if(queue!=null)for(var pending:queue)pending.completeExceptionally(error);if(s.proxy!=null)s.proxy.fail(q.id(),q.status());}}}
-    public void tick(){if(++ticks%20==0&&Minecraft.getInstance().getConnection()!=null){PacketDistributor.sendToServer(new SputnikPackets.Action(pc,0,"heartbeat",""));PacketDistributor.sendToServer(new dev.netlab.Packets.LearningHint(pc,"browser.background",Boolean.toString(!(Minecraft.getInstance().screen instanceof BrowserScreen))));}}
+    public boolean projecting(){return hdmiRequested;}
+    public void projection(boolean enabled){
+        if(enabled&&browser==null){status="Открой страницу перед началом трансляции HDMI";return;}
+        if(hdmiRequested==enabled)return;
+        hdmiRequested=enabled;
+        if(!enabled){hdmiEnabled=false;lastProjection=null;status="Трансляция HDMI остановлена";if(browser!=null)browser.project(false);}
+        if(Minecraft.getInstance().getConnection()!=null)PacketDistributor.sendToServer(new ProjectorHdmi.Toggle(pc,enabled));
+    }
+    public static void projectionState(ProjectorHdmi.State message){
+        var session=current;
+        if(session==null||!session.pc.equals(message.pc()))return;
+        session.status=message.message();
+        session.hdmiEnabled=message.enabled()&&session.hdmiRequested;
+        if(!message.enabled())session.hdmiRequested=false;
+        if(session.browser!=null)session.browser.project(session.hdmiEnabled);
+    }
+    public void tick(){
+        var game=Minecraft.getInstance();
+        boolean visible=game.screen instanceof BrowserScreen screen&&screen.pc.equals(pc);
+        if(hdmiRequested&&!visible)projection(false);
+        if(++ticks%20==0&&game.getConnection()!=null){
+            PacketDistributor.sendToServer(new SputnikPackets.Action(pc,0,"heartbeat",""));
+            PacketDistributor.sendToServer(new dev.netlab.Packets.LearningHint(pc,"browser.background",Boolean.toString(!visible)));
+        }
+        if(!hdmiEnabled||browser==null||ticks%4!=0||game.getConnection()==null)return;
+        try{
+            byte[] pixels=browser.takeProjection();
+            if(pixels!=null)lastProjection=pixels;
+            if(lastProjection!=null&&(pixels!=null||ticks%20==0))PacketDistributor.sendToServer(new ProjectorHdmi.Submit(pc,lastProjection));
+        }catch(java.io.IOException error){status=error.getMessage();}
+    }
     private void closeResources(){if(proxy!=null){proxy.close();proxy=null;}if(browser!=null){browser.disposeBrowser();browser=null;}if(cef!=null){cef.dispose();cef=null;}if(context!=null){context.dispose();context=null;}}
-    @Override public void close(){if(closed)return;closed=true;if(Minecraft.getInstance().getConnection()!=null)PacketDistributor.sendToServer(new SputnikPackets.Action(pc,0,"browserClose",""));closeResources();for(var f:opens.values())f.completeExceptionally(new java.io.IOException("Closed"));for(var queue:writes.values())for(var f:queue)f.completeExceptionally(new java.io.IOException("Closed"));opens.clear();writes.clear();streamIds.clear();}
+    @Override public void close(){if(closed)return;projection(false);closed=true;if(Minecraft.getInstance().getConnection()!=null)PacketDistributor.sendToServer(new SputnikPackets.Action(pc,0,"browserClose",""));closeResources();for(var f:opens.values())f.completeExceptionally(new java.io.IOException("Closed"));for(var queue:writes.values())for(var f:queue)f.completeExceptionally(new java.io.IOException("Closed"));opens.clear();writes.clear();streamIds.clear();}
 }

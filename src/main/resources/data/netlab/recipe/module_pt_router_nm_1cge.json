@@ -1,0 +1,20 @@
+{
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:basic_circuit_board",
+      "count": 1
+    },
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 3
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "netlab:module_pt_router_nm_1cge"
+  }
+}

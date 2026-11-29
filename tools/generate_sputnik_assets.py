@@ -49,9 +49,9 @@ def main():
   for y in range(16):
    for x in range(16):v=135+(25 if x%4==0 else 0)+(15 if y%8==0 else 0);c.dot(x,y,(v,v,v))
   tex('cable/'+n,c);write(A/f'models/item/{n}_cable.json',{'parent':'minecraft:item/generated','textures':{'layer0':'netlabsputnik:item/'+n+'_cable'}})
- ru={'hub':'Спутниковый HUB провайдера','gateway':'Интернет-шлюз Sputnik','odu':'Радиоблок BUC / LNB','dish':'Антенна провайдера Sputnik','vsat_dish':'Абонентская антенна VSAT','modem':'Абонентский модем VSAT','speaker':'Колонка Sputnik'}
+ ru={'hub':'Спутниковый HUB провайдера','gateway':'Интернет-шлюз Sputnik','odu':'Радиоблок BUC / LNB','dish':'Антенна провайдера Sputnik','vsat_dish':'Абонентская антенна VSAT','modem':'Абонентский модем VSAT','speaker':'Колонка'}
  names={'module_nl_sat_control':'Модуль управления SAT-CONTROL','module_nl_sat_tx':'Модуль передачи SAT-TX','module_nl_sat_rx':'Модуль приёма SAT-RX','coax_tx_cable':'Коаксиальный кабель TX','coax_rx_cable':'Коаксиальный кабель RX','sat_rf_tx_cable':'Радиокабель BUC → антенна','sat_rf_rx_cable':'Радиокабель антенна → LNB','audio_cable':'Аудиокабель 3,5 мм'}
  write(A/'lang/ru_ru.json',{**{'block.netlabsputnik.'+k:v for k,v in ru.items()},**{'item.netlabsputnik.'+k:v for k,v in names.items()}})
- en={'hub':'Provider Satellite HUB','gateway':'Sputnik Internet Gateway','odu':'BUC / LNB Radio Unit','dish':'Sputnik Gateway Dish','vsat_dish':'VSAT Subscriber Dish','modem':'VSAT Subscriber Modem','speaker':'Sputnik Speaker'}
+ en={'hub':'Provider Satellite HUB','gateway':'Sputnik Internet Gateway','odu':'BUC / LNB Radio Unit','dish':'Sputnik Gateway Dish','vsat_dish':'VSAT Subscriber Dish','modem':'VSAT Subscriber Modem','speaker':'Speaker'}
  write(A/'lang/en_us.json',{**{'block.netlabsputnik.'+k:v for k,v in en.items()},**{'item.netlabsputnik.'+k:k.replace('_',' ').title() for k in names}})
 if __name__=='__main__':main()

@@ -1,66 +1,153 @@
 package dev.netlab;
 
-import dev.netlab.core.ModuleFabrication;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeInput;
+
+import java.util.List;
 
 public final class ModuleAssemblerMenu extends AbstractContainerMenu {
+    public static final int RESULT_SLOT = ModuleAssemblyRecipe.INPUT_SLOTS;
+    private static final int INVENTORY_START = RESULT_SLOT + 1;
+    private static final int HOTBAR_START = INVENTORY_START + 27;
+    private static final int INVENTORY_END = HOTBAR_START + 9;
+
     private final ContainerLevelAccess access;
-    private final DataSlot selected=DataSlot.standalone();
+    private final List<RecipeHolder<ModuleAssemblyRecipe>> recipes;
+    private final DataSlot selected = DataSlot.standalone();
+    private final Container output = new SimpleContainer(1);
+    private final Container inputs = new SimpleContainer(RESULT_SLOT) {
+        @Override public void setChanged() {
+            super.setChanged();
+            ModuleAssemblerMenu.this.slotsChanged(this);
+        }
+    };
+    private final RecipeInput input = new RecipeInput() {
+        @Override public ItemStack getItem(int index) { return inputs.getItem(index); }
+        @Override public int size() { return inputs.getContainerSize(); }
+    };
     private boolean consuming;
-    private final Container output=new SimpleContainer(1);
-    private final Container inputs=new SimpleContainer(3){@Override public void setChanged(){super.setChanged();ModuleAssemblerMenu.this.slotsChanged(this);}};
-    public ModuleAssemblerMenu(int id,Inventory inventory){this(id,inventory,ContainerLevelAccess.NULL);}
-    public ModuleAssemblerMenu(int id,Inventory inventory,ContainerLevelAccess access){
-        super(NetLab.MODULE_ASSEMBLER_MENU.get(),id);this.access=access;
-        selected.set(0);addDataSlot(selected);
-        for(int i=0;i<3;i++){final int input=i;addSlot(new Slot(inputs,i,196+i*46,43){
-            @Override public boolean mayPlace(ItemStack stack){return ingredient(stack)==input;}
-        });}
-        addSlot(new Slot(output,0,242,92){
-            @Override public boolean mayPlace(ItemStack stack){return false;}
-            @Override public boolean mayPickup(Player player){return canCraft();}
-            @Override public void onTake(Player player,ItemStack stack){boolean made=canCraft();consume();if(made&&player instanceof net.minecraft.server.level.ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"module.craft",null,0);super.onTake(player,stack);}
+
+    public ModuleAssemblerMenu(int id, Inventory inventory) {
+        this(id, inventory, ContainerLevelAccess.NULL);
+    }
+
+    public ModuleAssemblerMenu(int id, Inventory inventory, ContainerLevelAccess access) {
+        this(id, inventory, access, ModuleAssemblyRecipe.sorted(inventory.player.level().getRecipeManager()));
+    }
+
+    public ModuleAssemblerMenu(int id, Inventory inventory, ContainerLevelAccess access,
+                               List<RecipeHolder<ModuleAssemblyRecipe>> recipes) {
+        super(NetLab.MODULE_ASSEMBLER_MENU.get(), id);
+        this.access = access;
+        this.recipes = List.copyOf(recipes);
+        addDataSlot(selected);
+        for (int i = 0; i < RESULT_SLOT; i++) {
+            final int index = i;
+            addSlot(new Slot(inputs, i, 188 + i * 30, 45) {
+                @Override public boolean mayPlace(ItemStack stack) { return accepts(index, stack); }
+            });
+        }
+        addSlot(new Slot(output, 0, 251, 93) {
+            @Override public boolean mayPlace(ItemStack stack) { return false; }
+            @Override public boolean mayPickup(Player player) { return canCraft(); }
+            @Override public void onTake(Player player, ItemStack stack) {
+                if (!stack.isEmpty() && consume() && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                    dev.netlab.api.LearningEvents.emit(serverPlayer, "module.craft", null, 0);
+                }
+                super.onTake(player, stack);
+            }
         });
-        for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new Slot(inventory,col+row*9+9,180+col*18,151+row*18));
-        for(int col=0;col<9;col++)addSlot(new Slot(inventory,col,180+col*18,209));
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 9; col++)
+                addSlot(new Slot(inventory, col + row * 9 + 9, 180 + col * 18, 151 + row * 18));
+        for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 180 + col * 18, 209));
     }
-    public int selection(){return selected.get();}
-    public String module(){int index=selection();return index>=0&&index<ModuleFabrication.MODULES.size()?ModuleFabrication.MODULES.get(index):null;}
-    public ModuleFabrication.Cost cost(){return module()==null?null:ModuleFabrication.cost(module());}
-    private static int ingredient(ItemStack stack){return stack.is(NetLab.BASIC_BOARD.get())?0:stack.is(Items.COPPER_INGOT)?1:stack.is(Items.REDSTONE)?2:-1;}
-    public boolean canCraft(){var c=cost();return c!=null&&ingredient(inputs.getItem(0))==0&&ingredient(inputs.getItem(1))==1&&ingredient(inputs.getItem(2))==2&&c.available(inputs.getItem(0).getCount(),inputs.getItem(1).getCount(),inputs.getItem(2).getCount());}
-    @Override public void slotsChanged(Container container){
-        if(consuming)return;
-        output.setItem(0,canCraft()?new ItemStack(NetLab.MODULE_ITEMS.get(module()).get()):ItemStack.EMPTY);broadcastChanges();
+
+    public List<RecipeHolder<ModuleAssemblyRecipe>> recipes() { return recipes; }
+    public int selection() { return selected.get(); }
+    public ModuleAssemblyRecipe recipe() {
+        int index = selection();
+        return index >= 0 && index < recipes.size() ? recipes.get(index).value() : null;
     }
-    @Override public boolean clickMenuButton(Player player,int index){
-        if(index<0||index>=ModuleFabrication.MODULES.size()||!stillValid(player))return false;
-        selected.set(index);slotsChanged(inputs);return true;
+
+    private boolean accepts(int slot, ItemStack stack) {
+        var recipe = recipe();
+        return recipe != null && slot < recipe.inputs().size() && stack.is(recipe.inputs().get(slot).getItem());
     }
-    private void consume(){
-        if(!canCraft())return;var c=cost();consuming=true;
-        inputs.removeItem(0,c.boards());inputs.removeItem(1,c.copper());inputs.removeItem(2,c.redstone());
-        consuming=false;slotsChanged(inputs);
+
+    public boolean canCraft() {
+        var recipe = recipe();
+        return recipe != null && recipe.matches(input, null);
     }
-    @Override public boolean stillValid(Player player){return stillValid(access,player,NetLab.MODULE_ASSEMBLER.get());}
-    @Override public void removed(Player player){super.removed(player);access.execute((level,pos)->clearContainer(player,inputs));output.clearContent();}
-    @Override public ItemStack quickMoveStack(Player player,int index){
-        if(index<0||index>=slots.size())return ItemStack.EMPTY;var slot=slots.get(index);if(!slot.hasItem())return ItemStack.EMPTY;
-        var stack=slot.getItem();var copy=stack.copy();
-        if(index==3){
-            if(!canCraft()||!moveItemStackTo(stack,4,40,true))return ItemStack.EMPTY;
-            slot.onTake(player,copy);return copy;
+
+    @Override public void slotsChanged(Container container) {
+        if (consuming) return;
+        output.setItem(0, canCraft() ? recipe().result().copy() : ItemStack.EMPTY);
+        broadcastChanges();
+    }
+
+    @Override public boolean clickMenuButton(Player player, int index) {
+        if (index < 0 || index >= recipes.size() || !stillValid(player)) return false;
+        selected.set(index);
+        slotsChanged(inputs);
+        return true;
+    }
+
+    private boolean consume() {
+        if (!canCraft()) return false;
+        var materials = recipe().inputs();
+        consuming = true;
+        try {
+            for (int i = 0; i < materials.size(); i++) inputs.removeItem(i, materials.get(i).getCount());
+        } finally {
+            consuming = false;
         }
-        if(index<3){if(!moveItemStackTo(stack,4,40,false))return ItemStack.EMPTY;}
-        else{int input=ingredient(stack);
-            if(input>=0){if(!moveItemStackTo(stack,input,input+1,false))return ItemStack.EMPTY;}
-            else if(index<31){if(!moveItemStackTo(stack,31,40,false))return ItemStack.EMPTY;}
-            else if(!moveItemStackTo(stack,4,31,false))return ItemStack.EMPTY;
+        slotsChanged(inputs);
+        return true;
+    }
+
+    @Override public boolean stillValid(Player player) {
+        return stillValid(access, player, NetLab.MODULE_ASSEMBLER.get());
+    }
+
+    @Override public void removed(Player player) {
+        super.removed(player);
+        access.execute((level, pos) -> clearContainer(player, inputs));
+        output.clearContent();
+    }
+
+    @Override public ItemStack quickMoveStack(Player player, int index) {
+        if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+        var slot = slots.get(index);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+        var stack = slot.getItem();
+        var copy = stack.copy();
+        if (index == RESULT_SLOT) {
+            if (!canCraft() || !moveItemStackTo(stack, INVENTORY_START, INVENTORY_END, true)) return ItemStack.EMPTY;
+            slot.onTake(player, copy);
+            return copy;
         }
-        if(stack.isEmpty())slot.setByPlayer(ItemStack.EMPTY);else slot.setChanged();
-        if(stack.getCount()==copy.getCount())return ItemStack.EMPTY;slot.onTake(player,stack);return copy;
+        if (index < RESULT_SLOT) {
+            if (!moveItemStackTo(stack, INVENTORY_START, INVENTORY_END, false)) return ItemStack.EMPTY;
+        } else {
+            boolean moved = false;
+            for (int i = 0; i < RESULT_SLOT && !stack.isEmpty(); i++) {
+                if (accepts(i, stack)) moved |= moveItemStackTo(stack, i, i + 1, false);
+            }
+            if (!moved) {
+                int start = index < HOTBAR_START ? HOTBAR_START : INVENTORY_START;
+                int end = index < HOTBAR_START ? INVENTORY_END : HOTBAR_START;
+                if (!moveItemStackTo(stack, start, end, false)) return ItemStack.EMPTY;
+            }
+        }
+        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+        else slot.setChanged();
+        if (stack.getCount() == copy.getCount()) return ItemStack.EMPTY;
+        slot.onTake(player, stack);
+        return copy;
     }
 }

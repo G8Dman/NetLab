@@ -9,45 +9,10 @@
   "mods": [
     {
       "id": "netlab",
-      "version": "0.23.4-alpha",
-      "file": "mods/netlab-0.23.4-alpha.jar",
-      "bytes": 816714,
-      "sha256": "d7e6fe0813b105d7932832a73fc5f87cf5dcff5da6212f49e47746013c44d635"
-    },
-    {
-      "id": "netlabautomation",
-      "version": "0.7.4-alpha",
-      "file": "mods/netlab-automation-0.7.4-alpha.jar",
-      "bytes": 252252,
-      "sha256": "706793d337ee7c925029a28aeabf8808618f7dc73f6f75c459bb9eb8e9113896"
-    },
-    {
-      "id": "netlabmobile",
-      "version": "0.4.2-alpha",
-      "file": "mods/netlab-mobile-0.4.2-alpha.jar",
-      "bytes": 178336,
-      "sha256": "094c0ad414b7c9e1b961728f9a0cb272f13ea10c5f37f0aec4cdab20d2db5d67"
-    },
-    {
-      "id": "netlabsputnik",
-      "version": "0.3.2-alpha",
-      "file": "mods/netlab-sputnik-0.3.2-alpha.jar",
-      "bytes": 190884,
-      "sha256": "49f7d44ffb2e2f34d39637810d51d1f4a064a80715f01e1ac7cb28636ceca057"
-    },
-    {
-      "id": "netlabmedia",
-      "version": "0.2.5-alpha",
-      "file": "mods/netlab-media-0.2.5-alpha.jar",
-      "bytes": 221157,
-      "sha256": "190b0452636ccce9bd331dc36bf992c5bdc8a0bc4e1af29b2b83dea4e2664697"
-    },
-    {
-      "id": "netlabacademy",
-      "version": "0.1.1-alpha",
-      "file": "mods/netlab-academy-0.1.1-alpha.jar",
-      "bytes": 216760,
-      "sha256": "6069d1dd52e4e157e4eb833fffa8acc72664e78217757222599af67e1442020b"
+      "version": "0.26.0-alpha",
+      "file": "mods/netlab-0.26.0-alpha.jar",
+      "bytes": 2050261,
+      "sha256": "76aa474ae5478391d59fadf8498d937fdcbd95b5ed9dfbb972390c760d2e4f15"
     }
   ],
   "external_dependencies": [
@@ -74,6 +39,13 @@
     }
   ],
   "optional_integrations": [
+    {
+      "id": "jei",
+      "tested_version": "19.70.0.469",
+      "side": "client",
+      "feature": "View NetLab module assembler recipes",
+      "included": false
+    },
     {
       "id": "carryon",
       "tested_version": "2.2.6.13",

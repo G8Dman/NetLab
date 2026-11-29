@@ -10,7 +10,7 @@ import java.util.*;
 /** Server-side evidence: explicit actor actions, actual CLI state and completed packet paths. */
 public final class Evidence {
     private static final Gson JSON=new Gson();
-    static Device device(LearningEvents.Event e){return e.host()==null?null:e.bay()==0?e.host().device:e.host().upperDevice;}
+    static Device device(LearningEvents.Event e){return e.host()==null?null:e.host().bayDevice(e.bay());}
     static String fingerprint(Device d){var j=new JsonObject();j.addProperty("name",d.hostname);j.addProperty("gateway",d.gateway);var ports=new JsonArray();for(var x:d.ports)ports.add(x.name+":"+x.ip+":"+x.mask+":"+x.up+":"+x.accessVlan+":"+x.trunk+":"+x.allowedVlans);j.add("ports",ports);for(String key:List.of("automation","netlabmobile","netlabsputnik","netlabmedia"))if(d.extensions.containsKey(key))j.addProperty(key,d.extensions.get(key));try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(j.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
     static void touch(Course.Progress p,Device d){if(d==null)return;if(!p.values.containsKey("device:"+d.identity)&&p.values.keySet().stream().filter(k->k.startsWith("device:")).count()>=256){var it=p.values.keySet().iterator();while(it.hasNext())if(it.next().startsWith("device:")){it.remove();break;}}p.values.put("device:"+d.identity,d.kind);}
     static boolean ownsAction(Course.Progress p,Device d){return d!=null&&p.values.containsKey("device:"+d.identity);}
@@ -32,7 +32,7 @@ public final class Evidence {
             case "carryon.rack.picked"->{p.values.put("carry:"+id,m.getOrDefault("fingerprint",""));p.values.put("carry.position:"+id,m.getOrDefault("position",""));}
             case "console.tab"->p.values.put("tab:"+id,m.getOrDefault("value",""));
             case "module.craft"->p.prove("B12");
-            case "rack.install"->{p.prove("P01");yes(p,e.host().upperDevice!=null,"P02");yes(p,p.values.getOrDefault("removed:"+id,"").equals(JSON.toJson(Hardware.ensure(d).modules)),"P15");}
+            case "rack.install"->{p.prove("P01");yes(p,RackLayout.BOTTOM_TO_TOP.stream().map(e.host()::bayDevice).filter(board->board!=null&&!board.kind.equals("rack")).count()>=2,"P02");yes(p,p.values.getOrDefault("removed:"+id,"").equals(JSON.toJson(Hardware.ensure(d).modules)),"P15");}
             case "rack.remove"->p.values.put("removed:"+id,JSON.toJson(Hardware.ensure(d).modules));
             case "placed"->{yes(p,d!=null&&LaptopBattery.laptop(d)&&p.values.getOrDefault("laptop:"+id,"").equals(fingerprint(d)),"P17");}
             case "console.open"->{p.prove("C01");yes(p,flag(m,"portable")&&p.values.getOrDefault("portable:"+id,"").equals(fingerprint(d)),"C12");}
@@ -122,8 +122,8 @@ public final class Evidence {
     }
     public static void scan(MinecraftServer server){
         for(var level:server.getAllLevels())for(var actor:level.players()){
-            var p=Academy.progress(level,actor.getUUID());for(var h:DeviceEntity.loaded(level))for(int bay=0;bay<2;bay++){
-                final int slot=bay;var d=bay==0?h.device:h.upperDevice;if(!ownsAction(p,d))continue;String id=d.identity;
+            var p=Academy.progress(level,actor.getUUID());for(var h:DeviceEntity.loaded(level))for(int bay=0;bay<h.bayCount();bay++){
+                final int slot=bay;var d=h.bayDevice(bay);if(!ownsAction(p,d))continue;String id=d.identity;
                 yes(p,d.kind.equals("energy")&&h.energy>0,"P04");yes(p,h.rackSupply&&h.rackPowered,"P05");yes(p,d.kind.matches("router|switch")&&Hardware.powered(d)&&h.powerLinks.containsKey(512+bay),"P06");
                 if(LaptopBattery.laptop(d)){int charge=LaptopBattery.stored(d);String old=p.values.put("charge:"+id,""+charge);yes(p,old!=null&&charge>Integer.parseInt(old),"P16");}
                 if(d.kind.equals("switch")&&Hardware.powered(d)){

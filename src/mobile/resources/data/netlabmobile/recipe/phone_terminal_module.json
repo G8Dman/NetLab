@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " M ",
-    "BTB",
-    " G "
-  ],
-  "key": {
-    "M": {
-      "item": "netlab:cisco_memory_card"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 2
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "netlab:cisco_memory_card",
+      "count": 1
     },
-    "T": {
-      "item": "netlab:portable_terminal"
+    {
+      "id": "netlab:portable_terminal",
+      "count": 1
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabmobile:phone_terminal_module",
-    "count": 1
+    "id": "netlabmobile:phone_terminal_module"
   }
 }

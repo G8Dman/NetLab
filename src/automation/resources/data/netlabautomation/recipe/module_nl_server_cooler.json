@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "ICI",
-    "CAC",
-    "IRI"
-  ],
-  "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 1
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 4
     },
-    "A": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 3
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:redstone",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabautomation:module_nl_server_cooler",
-    "count": 1
+    "id": "netlabautomation:module_nl_server_cooler"
   }
 }

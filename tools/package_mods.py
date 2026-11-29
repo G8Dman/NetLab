@@ -20,9 +20,6 @@ def text_value(text, key):
 
 def main():
     specs = [('netlab', 'netlab', text_value((ROOT / 'gradle.properties').read_text(), 'mod_version'))]
-    for name in ('automation', 'mobile', 'sputnik', 'media', 'academy'):
-        metadata = (ROOT / 'src' / name / 'resources/META-INF/neoforge.mods.toml').read_text()
-        specs.append(('netlab' + name, 'netlab-' + name, text_value(metadata, 'version')))
     output = ROOT / 'mods'
     output.mkdir(exist_ok=True)
     entries = []
@@ -33,6 +30,9 @@ def main():
             metadata = archive.read('META-INF/neoforge.mods.toml').decode()
             if text_value(metadata, 'modId') != mod_id or text_value(metadata, 'version') != version:
                 raise ValueError('Unexpected mod identity in ' + filename)
+            for internal in ('automation', 'mobile', 'sputnik', 'media', 'academy'):
+                if f'modId="netlab{internal}"' not in metadata:
+                    raise ValueError('Missing bundled addon: ' + internal)
             if any(n.lower().endswith(('.dll', '.so', '.exe', '.dylib')) or n.startswith('META-INF/jarjar/') for n in archive.namelist()):
                 raise ValueError('Unexpected bundled runtime/dependency in ' + filename)
         target = output / filename
@@ -61,13 +61,14 @@ def main():
                     'url': 'https://modrinth.com/plugin/simple-voice-chat/version/iR08ksVF',
                     'server_udp_port': 24454, 'included': False}],
                 'optional_integrations': [
+                    {'id': 'jei', 'tested_version': '19.70.0.469', 'side': 'client', 'feature': 'View NetLab module assembler recipes', 'included': False},
                     {'id': 'carryon', 'tested_version': '2.2.6.13', 'feature': 'Carry a disconnected NetLab rack with installed devices', 'included': False},
                     {'id': 'minecolonies', 'tested_version': '1.1.1414', 'feature': 'Vkusno i tochka restaurant/cookery style, levels 1-5', 'included': False,
                      'dependencies': ['structurize', 'blockui', 'domum_ornamentum', 'multipiston'],
                      'installation': 'https://minecolonies.com/wiki/installation/'}]}
     (ROOT / 'MODS.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (ROOT / 'SHA256SUMS.txt').write_text(''.join(e['sha256'] + '  ' + e['file'] + '\n' for e in entries), encoding='utf-8')
-    print('Ready-to-install folder: mods/ (exactly six NetLab JARs, no third-party mods)')
+    print('Ready-to-install folder: mods/ (one unified NetLab JAR, no third-party mods)')
 
 
 if __name__ == '__main__':

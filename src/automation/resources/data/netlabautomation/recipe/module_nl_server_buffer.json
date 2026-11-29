@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "AGA",
-    "CRC",
-    "AGA"
-  ],
-  "key": {
-    "A": {
-      "item": "netlab:advanced_circuit_board"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 4
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 2
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:comparator"
+    {
+      "id": "minecraft:comparator",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabautomation:module_nl_server_buffer",
-    "count": 1
+    "id": "netlabautomation:module_nl_server_buffer"
   }
 }

@@ -1,30 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "GLG",
-    "QBQ",
-    "GCG"
-  ],
-  "key": {
-    "G": {
-      "item": "minecraft:gold_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 1
     },
-    "L": {
-      "item": "minecraft:glass_pane"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 4
     },
-    "Q": {
-      "item": "minecraft:quartz"
+    {
+      "id": "minecraft:glass_pane",
+      "count": 1
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:quartz",
+      "count": 2
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabsputnik:module_nl_sat_rx",
-    "count": 1
+    "id": "netlabsputnik:module_nl_sat_rx"
   }
 }

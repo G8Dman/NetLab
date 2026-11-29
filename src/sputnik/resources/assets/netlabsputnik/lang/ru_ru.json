@@ -5,7 +5,7 @@
   "block.netlabsputnik.dish": "Антенна провайдера Sputnik",
   "block.netlabsputnik.vsat_dish": "Абонентская антенна VSAT",
   "block.netlabsputnik.modem": "Абонентский модем VSAT",
-  "block.netlabsputnik.speaker": "Колонка Sputnik",
+  "block.netlabsputnik.speaker": "Колонка",
   "item.netlabsputnik.module_nl_sat_control": "Модуль управления SAT-CONTROL",
   "item.netlabsputnik.module_nl_sat_tx": "Модуль передачи SAT-TX",
   "item.netlabsputnik.module_nl_sat_rx": "Модуль приёма SAT-RX",

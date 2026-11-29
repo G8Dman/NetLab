@@ -1,30 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "GCG",
-    "RBR",
-    "GMG"
-  ],
-  "key": {
-    "G": {
-      "item": "minecraft:gold_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 1
     },
-    "C": {
-      "item": "minecraft:comparator"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 4
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:comparator",
+      "count": 1
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:redstone",
+      "count": 2
     },
-    "M": {
-      "item": "netlab:cisco_memory_card"
+    {
+      "id": "netlab:cisco_memory_card",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabmobile:module_nl_mob_control",
-    "count": 1
+    "id": "netlabmobile:module_nl_mob_control"
   }
 }

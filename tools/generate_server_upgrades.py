@@ -4,6 +4,7 @@ from pathlib import Path
 import json, math
 from generate_fabrication_textures import Canvas, board
 from generate_cable_textures import png
+from generate_addon_recipes import module_recipe
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=ROOT/'src/main/resources'
 AUTO=ROOT/'src/automation/resources'
@@ -12,6 +13,9 @@ def asset(root,namespace,name,c):
     png(root/f'assets/{namespace}/textures/item/{name}.png',16,16,c.pixels)
     write(root/f'assets/{namespace}/models/item/{name}.json',{'parent':'minecraft:item/generated','textures':{'layer0':f'{namespace}:item/{name}'}})
 def recipe(root,namespace,name,pattern,keys):
+    if name.startswith('module_'):
+        module_recipe(root/f'data/{namespace}',namespace,name,pattern,keys)
+        return
     write(root/f'data/{namespace}/recipe/{name}.json',{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,'key':{k:{'item':v} for k,v in keys.items()},'result':{'id':f'{namespace}:{name}','count':1}})
     material='netlab:basic_circuit_board' if namespace=='netlab' else 'netlab:advanced_circuit_board'
     write(root/f'data/{namespace}/advancement/recipes/{name}.json',{'parent':'minecraft:recipes/root','criteria':{'has_material':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':material}]}},'has_the_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipe':f'{namespace}:{name}'}}},'requirements':[['has_material','has_the_recipe']],'rewards':{'recipes':[f'{namespace}:{name}']}})

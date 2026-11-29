@@ -29,7 +29,7 @@ public final class AutomationNode {
     public transient String last="Готово",remoteSnapshot="",capturedTicket="";
     public transient Map<String,String> reports=new LinkedHashMap<>();
     public static AutomationNode of(DeviceEntity host,int slot){
-        var d=slot==0?host.device:host.upperDevice;if(d==null||!Set.of("server","endpoint","sniffer").contains(d.kind))return null;
+        var d=host.bayDevice(slot);if(d==null||!Set.of("server","endpoint","sniffer").contains(d.kind))return null;
         d.normalize();var map=CACHE.computeIfAbsent(host,k->new HashMap<>());var old=map.get(slot);if(old!=null&&old.device==d)return old;
         var node=d.extensions.containsKey("automation")?JSON.fromJson(d.extensions.get("automation"),AutomationNode.class):new AutomationNode();
         node.host=host;node.device=d;node.slot=slot;
@@ -38,7 +38,7 @@ public final class AutomationNode {
         if(!d.extensions.containsKey("automation")&&slot==0&&host instanceof AutomationEntity legacy){node.identity=legacy.identity;node.owner=legacy.owner;node.target=legacy.target;node.manager=legacy.manager;node.extract=legacy.extract;node.insert=legacy.insert;node.control=legacy.control;node.requireVpn=legacy.requireVpn;node.running=legacy.running;node.signal=legacy.signal;node.rules.addAll(legacy.rules);}
         map.put(slot,node);return node;
     }
-    public static List<AutomationNode> loaded(Level l){var out=new ArrayList<AutomationNode>();for(var host:DeviceEntity.loaded(l))for(int slot=0;slot<2;slot++){var a=of(host,slot);if(a!=null)out.add(a);}return out;}
+    public static List<AutomationNode> loaded(Level l){var out=new ArrayList<AutomationNode>();for(var host:DeviceEntity.loaded(l))for(int slot=0;slot<host.bayCount();slot++){var a=of(host,slot);if(a!=null)out.add(a);}return out;}
     public static void clear(){CACHE.clear();}
     public static void invalidate(Device device){for(var nodes:CACHE.values())nodes.entrySet().removeIf(entry->entry.getValue().device==device);}
     public static void applyMemory(Device device,Device previous){
@@ -55,7 +55,7 @@ public final class AutomationNode {
     public BlockPos getBlockPos(){return host.getBlockPos();}
     public net.minecraft.world.level.block.state.BlockState getBlockState(){return host.getBlockState();}
     public long id(){return host.slotId(slot);}
-    public boolean isRemoved(){return host.isRemoved()||(slot==0?host.device:host.upperDevice)!=device||CACHE.getOrDefault(host,Map.of()).get(slot)!=this;}
+    public boolean isRemoved(){return host.isRemoved()||(host.bayDevice(slot))!=device||CACHE.getOrDefault(host,Map.of()).get(slot)!=this;}
     public String ip(){return device.ports.getFirst().ip;}
     public boolean owns(UUID p){return owner==null||owner.equals(p);}
     public boolean managedBy(AutomationNode server){return device.kind.equals("endpoint")&&!manager.isBlank()&&manager.equals(server.ip())&&owner!=null&&owner.equals(server.owner);}

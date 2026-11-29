@@ -6,7 +6,9 @@ import net.minecraft.core.BlockPos;
 
 /** Server-authoritative physical console access, checked for every command. */
 public final class ConsoleAccess {
-    public record Target(DeviceEntity entity, Device device, long id, Console cli) {}
+    public record Target(DeviceEntity entity, Device device, long id, Console cli) {
+        public int bay() { return entity.bayOf(id); }
+    }
     public record Check(Target target,String problem) {}
     private static final Map<DeviceEntity,Map<UUID,Session>> sessions=new WeakHashMap<>();
     private static final Map<DeviceEntity,Set<UUID>> active=new WeakHashMap<>();

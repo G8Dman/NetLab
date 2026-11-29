@@ -45,7 +45,8 @@ public final class HardwareTest {
         Hardware.remove(a,"hwic0");ConfigStore.replace(a,restored);check(a.ports.get(serial).hidden&&!a.hardware.modules.containsKey("hwic0"),"startup cannot restore removed physical module");
         check(a.ports.get(sfp).medium.equals("copper")&&a.hardware.modules.containsKey("hwic1/sfp0"),"reload retains installed transceiver");
         var fixed=new Device("switch");Hardware.ensure(fixed).powered=false;Hardware.changeProfile(fixed,"2960-24TT");
-        check(Hardware.slots(fixed).isEmpty()&&fixed.physicalPortCount()==27,"2960 has 24FE +2GE +Console and no module slots");
+        check(Hardware.slots(fixed).equals(java.util.Map.of("capture0","CAPTURE"))&&fixed.physicalPortCount()==27,
+                "2960 keeps 24FE +2GE +Console and accepts only the internal analyzer");
         rejects(()->Hardware.install(fixed,"pt0","PT-SWITCH-NM-1FGE"),"fixed switch cannot accept PT module");
         var esw=router();Hardware.install(esw,"hwic0","HWIC-4ESW");var ps=Hardware.portsIn(esw,"hwic0");
         check(ps.size()==4&&ps.stream().allMatch(p->esw.ports.get(p).l2),"HWIC-4ESW adds four switching ports");

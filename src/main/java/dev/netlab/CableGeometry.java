@@ -5,6 +5,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 import dev.netlab.core.WallCablePath;
+import dev.netlab.core.PortLayout;
+import dev.netlab.core.RackLayout;
 import java.util.*;
 
 /** One shape shared by drawing, selection and diagnostic labels. */
@@ -24,7 +26,7 @@ public final class CableGeometry {
     }
     private static Vec3 localPort(DeviceEntity device,int port){
         boolean rack=((DeviceBlock)device.getBlockState().getBlock()).rack;
-        double height=rack?(port>=128?.75:.25):.13;
+        double height=rack&&port>=0&&port<128*RackLayout.BAY_COUNT?RackLayout.baseY(port/128)+.125:.13;
         if(!device.hasPort(port))return new Vec3(.5,height,.1);
         var targetDevice=device.portDevice(port);
         if(dev.netlab.core.PortLayout.supported(targetDevice))for(var jack:dev.netlab.core.PortLayout.jacks(targetDevice,rack,port/128))
@@ -69,7 +71,7 @@ public final class CableGeometry {
         boolean rack=((DeviceBlock)device.getBlockState().getBlock()).rack;
         if(hit.getDirection()==facing(device)){
             var eye=local(device,eyePosition);var at=local(device,hit.getLocation());int bay=0;
-            if(rack){var projected=dev.netlab.core.PortLayout.project(true,eye.x,eye.y,eye.z,at.x,at.y,at.z);bay=projected.y()>=.5?1:0;}
+            if(rack)bay=RackLayout.bayAt(PortLayout.project(true,eye.x,eye.y,eye.z,at.x,at.y,at.z).y());
             var target=device.portDevice(bay*128);
             if(dev.netlab.core.PortLayout.supported(target))return dev.netlab.core.PortLayout.pickRay(target,rack,bay,eye.x,eye.y,eye.z,at.x,at.y,at.z);
         }
@@ -78,12 +80,20 @@ public final class CableGeometry {
     private static Vec3 local(DeviceEntity device,Vec3 world){
         var at=world.subtract(Vec3.atLowerCornerOf(device.getBlockPos()));var p=dev.netlab.core.DeviceOrientation.inverse(at.x,at.y,at.z,DeviceBlock.turns(device.getBlockState()));return mount(device).toPanel(new Vec3(p.x(),p.y(),p.z()));
     }
+    public static int rackBay(DeviceEntity device,BlockHitResult hit,Player player){
+        int atFace=RackLayout.bayAt(hit.getLocation().y-device.getBlockPos().getY());
+        if(atFace<0||hit.getDirection()!=facing(device))return atFace;
+        var eye=local(device,player.getEyePosition());var at=local(device,hit.getLocation());
+        return RackLayout.bayAt(PortLayout.project(true,eye.x,eye.y,eye.z,at.x,at.y,at.z).y());
+    }
     public static int clickedPort(DeviceEntity device,BlockHitResult hit){
-        var at=local(device,hit.getLocation());int offset=((DeviceBlock)device.getBlockState().getBlock()).rack && at.y>=.5?128:0;
+        var at=local(device,hit.getLocation());
+        boolean rack=((DeviceBlock)device.getBlockState().getBlock()).rack;
+        int offset=rack?128*RackLayout.bayAt(at.y):0;
         var target=device.portDevice(offset);if(target==null||target.physicalPortCount()==0)return -1;
         if(dev.netlab.core.PortLayout.supported(target)){
             if(hit.getDirection()!=facing(device))return -1;
-            return dev.netlab.core.PortLayout.pick(target,((DeviceBlock)device.getBlockState().getBlock()).rack,offset/128,
+            return PortLayout.pick(target,rack,offset/128,
                 at.x,at.y);
         }
         return offset+target.physicalPortIndex(Math.clamp((int)(at.x*target.physicalPortCount()),0,target.physicalPortCount()-1));

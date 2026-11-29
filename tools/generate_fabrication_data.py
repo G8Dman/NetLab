@@ -2,6 +2,7 @@
 """Survival progression, recipes, block drops and Ciscium world generation."""
 import json
 from pathlib import Path
+from generate_addon_recipes import module_recipe
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / 'src/main/resources/data'
@@ -19,6 +20,9 @@ def unlock(root, namespace, name, recipe, ingredient):
         'requirements': [['has_material', 'has_the_recipe']], 'rewards': {'recipes': [recipe]}})
 
 def shaped(name, pattern, materials, namespace='netlab', root=MAIN):
+    if name == 'rack_power_supply':
+        module_recipe(root / namespace, namespace, name, pattern, materials)
+        return
     result = f'{namespace}:{name}'
     write(root, f'{namespace}/recipe/{name}.json', {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
           'key': {k: {'item': v} for k, v in materials.items()}, 'result': {'id': result, 'count': 6 if result.endswith('_cable') else 1}})
@@ -59,6 +63,7 @@ def main():
         'diagnostic_goggles': (['GGG', 'IBI', 'R R'], {'I': i, 'G': g, 'B': b, 'R': r}),
         'screwdriver': (['  I', ' C ', 'R  '], {'I': i, 'C': c, 'R': r}),
         'module_assembler': (['III', 'CBC', 'RIR'], {'I': i, 'C': c, 'B': b, 'R': r}),
+        'projector': (['IGI', 'CBC', 'IRI'], {'I': i, 'C': c, 'B': b, 'R': r, 'G': 'minecraft:glass'}),
         'ethernet_cable': (['CCC', ' R ', 'CCC'], {'C': c, 'R': r}),
         'console_cable': (['CCC', 'LBL', 'CCC'], {'C': c, 'L': 'minecraft:light_blue_dye', 'B': b}),
         'serial_dce_cable': (['IRI', 'CBC', 'IRI'], {'I': i, 'R': r, 'C': c, 'B': b}),
@@ -78,7 +83,7 @@ def main():
             write(MAIN, f'netlab/recipe/{name}.json', {'type': f'minecraft:{kind}', 'category': 'misc', 'group': 'ciscium_ingot',
                 'ingredient': {'item': f'netlab:{ore}'}, 'result': {'id': 'netlab:ciscium_ingot'}, 'experience': .7, 'cookingtime': ticks})
             unlock(MAIN, 'netlab', name, f'netlab:{name}', f'netlab:{ore}')
-    for name in ('router', 'switch', 'pc', 'laptop', 'access_point', 'traffic_controller', 'rack', 'energy_cabinet', 'module_assembler', 'ciscium_block'):
+    for name in ('router', 'switch', 'pc', 'laptop', 'access_point', 'traffic_controller', 'rack', 'energy_cabinet', 'module_assembler', 'ciscium_block', 'projector'):
         self_drop('netlab', name)
     for name in ('rack_router', 'rack_switch'): self_drop('netlab', name, 'netlab:rack')
     for name in ('ciscium_ore', 'deepslate_ciscium_ore'):
@@ -89,7 +94,14 @@ def main():
                     {'function': 'minecraft:apply_bonus', 'enchantment': 'minecraft:fortune', 'formula': 'minecraft:ore_drops'},
                     {'function': 'minecraft:explosion_decay'}]}]}]}], 'random_sequence': f'netlab:blocks/{name}'})
     ores = ['netlab:ciscium_ore', 'netlab:deepslate_ciscium_ore']
-    write(MAIN, 'minecraft/tags/block/mineable/pickaxe.json', {'replace': False, 'values': ores + ['netlab:module_assembler', 'netlab:ciscium_block']})
+    bundled = ['netlabautomation:external_power_supply'] + [
+        'netlabmobile:' + block for block in ('sector_antenna', 'radio_unit', 'baseband_unit', 'mobile_core', 'sim_station')
+    ]
+    write(MAIN, 'minecraft/tags/block/mineable/pickaxe.json', {
+        'replace': False,
+        'values': ores + ['netlab:module_assembler', 'netlab:ciscium_block']
+            + [{'id': block, 'required': False} for block in bundled],
+    })
     write(MAIN, 'minecraft/tags/block/needs_iron_tool.json', {'replace': False, 'values': ores + ['netlab:ciscium_block']})
     for kind in ('block', 'item'):
         write(MAIN, f'c/tags/{kind}/storage_blocks/ciscium.json', {'replace': False, 'values': ['netlab:ciscium_block']})

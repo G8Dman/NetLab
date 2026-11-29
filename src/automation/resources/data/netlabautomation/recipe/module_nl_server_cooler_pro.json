@@ -1,30 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "AGA",
-    "CFC",
-    "IGI"
-  ],
-  "key": {
-    "A": {
-      "item": "netlab:advanced_circuit_board"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 2
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 2
     },
-    "C": {
-      "item": "minecraft:copper_block"
+    {
+      "id": "minecraft:copper_block",
+      "count": 2
     },
-    "F": {
-      "item": "netlabautomation:module_nl_server_cooler"
+    {
+      "id": "netlabautomation:module_nl_server_cooler",
+      "count": 1
     },
-    "I": {
-      "item": "minecraft:iron_bars"
+    {
+      "id": "minecraft:iron_bars",
+      "count": 2
     }
-  },
+  ],
   "result": {
-    "id": "netlabautomation:module_nl_server_cooler_pro",
-    "count": 1
+    "id": "netlabautomation:module_nl_server_cooler_pro"
   }
 }

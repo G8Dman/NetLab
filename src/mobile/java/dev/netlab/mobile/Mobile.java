@@ -4,7 +4,6 @@ import dev.netlab.*;
 import dev.netlab.api.*;
 import dev.netlab.mobile.core.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -21,7 +20,6 @@ public final class Mobile {
     public static final DeferredRegister.Blocks BLOCKS=DeferredRegister.createBlocks(ID);
     public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,ID);
-    public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
     public static final DeferredBlock<MobileBlock> ANTENNA=block("sector_antenna",MobileHardware.ANTENNA),RRU=block("radio_unit",MobileHardware.RRU),BBU=block("baseband_unit",MobileHardware.BBU),CORE=block("mobile_core",MobileHardware.CORE),STATION=block("sim_station",MobileHardware.STATION);
     public static final Supplier<BlockEntityType<MobileEntity>> ENTITY=ENTITIES.register("mobile_device",()->BlockEntityType.Builder.of(MobileEntity::new,ANTENNA.get(),RRU.get(),BBU.get(),CORE.get(),STATION.get()).build(null));
     public static final DeferredItem<Item> BLANK_SIM=ITEMS.register("blank_sim",()->new Item(new Item.Properties()));
@@ -35,8 +33,7 @@ public final class Mobile {
     private static DeferredBlock<MobileBlock> block(String id,String kind){var b=BLOCKS.register(id,()->kind.equals(MobileHardware.ANTENNA)?new SectorAntennaBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion()):new MobileBlock(BlockBehaviour.Properties.of().strength(3).noOcclusion(),kind));ITEMS.registerSimpleBlockItem(id,b);return b;}
     private static boolean integrated;
     public Mobile(IEventBus bus){
-        BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);TABS.register(bus);
-        TABS.register("mobile",()->CreativeModeTab.builder().title(Component.literal("NetLab Mobile")).icon(()->PHONE.get().getDefaultInstance()).displayItems((p,o)->{o.accept(ANTENNA.get());o.accept(RRU.get());o.accept(BBU.get());o.accept(CORE.get());o.accept(STATION.get());o.accept(RF.get());o.accept(BLANK_SIM.get());o.accept(PHONE.get());o.accept(PHONE_DIAGNOSTICS.get());o.accept(PHONE_TERMINAL.get());MODULE_ITEMS.values().forEach(m->o.accept(m.get()));}).build());
+        BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);
         integrate();
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(MobileLearning::tick);bus.addListener(MobilePackets::register);bus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event)->event.register(MobileChunks.TICKETS));
         var events=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;events.addListener(MobileService::tick);events.addListener(MobileChunks::tick);events.addListener(MobileDemo::register);
@@ -47,12 +44,16 @@ public final class Mobile {
     }
     public static synchronized void integrate(){
         if(integrated)return;integrated=true;
+        CreativeSections.registerAddon(ID,"Mobile",output->{
+            for(var item:List.<Supplier<? extends net.minecraft.world.level.ItemLike>>of(ANTENNA,RRU,BBU,CORE,STATION,RF,BLANK_SIM,PHONE))output.accept(item.get());
+        });
         PortableModules.register(new PortableModules.Definition("CISCO-POCKET-NET","diagnostics","Диагностика и пакеты",PHONE_DIAGNOSTICS));
         PortableModules.register(new PortableModules.Definition("CISCO-POCKET-CONSOLE","terminal","Терминал: история 3 устройств",PHONE_TERMINAL));
         PortableHosts.SAVERS.add(PhoneDevices::saveApplications);
         PortableTerminals.CARRIER_ITEMS.add(stack->stack.is(PHONE.get()));
         NetLab.EXTRA_MODULE_ITEMS.add(PHONE_DIAGNOSTICS);
         NetLab.EXTRA_MODULE_ITEMS.add(PHONE_TERMINAL);
+        NetLab.EXTRA_MODULE_ITEMS.addAll(MODULE_ITEMS.values());
         RackDevices.register(MobileHardware.BBU,BBU);RackDevices.register(MobileHardware.CORE,CORE);
         for(String kind:List.of(MobileHardware.BBU,MobileHardware.CORE))RackDevices.INITIALIZERS.put(kind,MobileHardware::initialize);
         RackDevices.INSTALLED.add(i->{if(i.host().getLevel() instanceof net.minecraft.server.level.ServerLevel level){var ref=MobileRef.of(i.host(),i.slot());if(ref!=null&&ref.device().kind.startsWith("mobile_")){var s=ref.state();if(s.owner.isEmpty())s.owner=i.player().getUUID().toString();ref.changed(s);MobileChunks.register(level,i.host().getBlockPos());}}});

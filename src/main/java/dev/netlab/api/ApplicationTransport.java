@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
 /** Scheduled payload delivery and captures use the same link clock as CLI traffic. */
 public final class ApplicationTransport {
     private static String ip(Device d){return d.ports.get(d.kind.equals("pc")?Wireless.clientPort(d):0).ip;}
-    public record Endpoint(DeviceEntity host,int slot){public Device device(){return slot==0?host.device:host.upperDevice;}public long id(){return host.slotId(slot);}}
+    public record Endpoint(DeviceEntity host,int slot){public Device device(){return host.bayDevice(slot);}public long id(){return host.slotId(slot);}}
     public record Capture(ServerLevel level,long from,int fromPort,long to,int toPort,byte[] bytes,boolean encrypted){}
     public record Receipt(boolean success,String status,boolean encrypted,byte[] payload,List<Long> path){}
     public static final List<java.util.function.Consumer<Capture>> OBSERVERS=new CopyOnWriteArrayList<>();

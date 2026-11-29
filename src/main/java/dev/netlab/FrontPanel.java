@@ -20,7 +20,7 @@ public final class FrontPanel {
         send(player,entity,bay,status,true);
     }
     public static void send(ServerPlayer player,DeviceEntity entity,int bay,String status,boolean open){
-        Device device=bay==0?entity.device:entity.upperDevice;if(device==null||device.kind.equals("rack"))return;
+        Device device=entity.bayDevice(bay);if(device==null||device.kind.equals("rack"))return;
         var h=Hardware.ensure(device);var network=entity.network();var ports=new ArrayList<Port>();
         for(int i=0;i<device.ports.size();i++){var p=device.ports.get(i);if(p.hidden||p.virtual||p.medium.equals("cellular")||p.medium.equals("satellite"))continue;
             boolean link=network.linkUp(entity.slotId(bay),i);
@@ -35,10 +35,14 @@ public final class FrontPanel {
         PacketDistributor.sendToPlayer(player,new Packets.PanelData(entity.getBlockPos(),bay,GSON.toJson(new State(device.hostname,h.profile,h.powered,ports,slots,status,MemoryCards.status(device))),open));
     }
     public static void handle(ServerPlayer player,Packets.PanelRequest request){
+        if(request.action().equals("rackRefresh")){
+            RackPanel.send(player,request.pos(),false);
+            return;
+        }
         var level=player.serverLevel();var pos=request.pos();
-        if(request.bay()<0||request.bay()>1||player.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)>64||!level.hasChunkAt(pos)
+        if(request.bay()<0||request.bay()>=dev.netlab.core.RackLayout.BAY_COUNT||player.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)>64||!level.hasChunkAt(pos)
             ||!(level.getBlockEntity(pos) instanceof DeviceEntity entity))return;
-        Device d=request.bay()==0?entity.device:entity.upperDevice;
+        Device d=entity.bayDevice(request.bay());
         if(d!=null&&!dev.netlab.api.RackDevices.allowed(player,entity,request.bay()))return;
         if(d==null||!d.kind.equals("router")&&!d.kind.equals("switch")&&!d.kind.equals("pc")&&!d.kind.equals("traffic")&&!d.kind.equals("ap")&&!dev.netlab.api.ConsoleExtensions.HANDLERS.containsKey(d.kind))return;
         if(request.action().equals("open")){send(player,entity,request.bay(),"",true);return;}
@@ -76,7 +80,7 @@ public final class FrontPanel {
                     var affected=Hardware.portsIn(d,slot);
                     if(slot.endsWith("/sfp0"))affected=Hardware.portsIn(d,slot.substring(0,slot.lastIndexOf('/')));
                     for(int p:affected)if(entity.links.containsKey(request.bay()*128+p))throw new IllegalArgumentException("Сначала отсоедини кабели модуля");
-                    String removed=Hardware.remove(d,slot);var item=ModuleItem.find(removed);if(item!=net.minecraft.world.item.Items.AIR&&!player.isCreative()){var stack=new ItemStack(item);if(!player.getInventory().add(stack))player.drop(stack,false);}status="Извлечён "+removed;
+                    String removed=Hardware.remove(d,slot);if(removed.equals(Hardware.PACKET_ANALYZER))PacketInspector.remove(d);var item=ModuleItem.find(removed);if(item!=net.minecraft.world.item.Items.AIR&&!player.isCreative()){var stack=new ItemStack(item);if(!player.getInventory().add(stack))player.drop(stack,false);}status="Извлечён "+removed;
                 }
                 case "profile"->{
                     if(!d.kind.equals("router")&&!d.kind.equals("switch"))throw new IllegalArgumentException("Шасси этого устройства фиксировано");

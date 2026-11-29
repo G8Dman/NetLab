@@ -20,10 +20,11 @@ public final class Study {
         var events=new java.util.ArrayList<Event>();
         for(var t:network.traffic){
             if(network.deferCounters)Simulation.counters(level,network,t);
-            var a=BlockPos.of(t.from().device());var b=BlockPos.of(t.to().device());int ap=t.from().port(),bp=t.to().port();
+            var from=RackAddress.decode(level,t.from().device());var to=RackAddress.decode(level,t.to().device());
+            var a=from.pos();var b=to.pos();int ap=t.from().port(),bp=t.to().port();
             var pa=dev.netlab.api.PortableHosts.find(level,t.from().device());var pb=dev.netlab.api.PortableHosts.find(level,t.to().device());
-            if(pa!=null){a=BlockPos.containing(pa.location());ap=-1;}else if(a.getY()<level.getMinBuildHeight()){a=a.above(1024);ap+=128;}
-            if(pb!=null){b=BlockPos.containing(pb.location());bp=-1;}else if(b.getY()<level.getMinBuildHeight()){b=b.above(1024);bp+=128;}
+            if(pa!=null){a=BlockPos.containing(pa.location());ap=-1;}else ap+=128*from.bay();
+            if(pb!=null){b=BlockPos.containing(pb.location());bp=-1;}else bp+=128*to.bay();
             var actual=network.wirePayloads.get(t);
             var hint=actual!=null&&actual.encrypted()?new TrafficMark(t.protocol().startsWith("LTE-AIR/")?"RADIO_ENCRYPTED":"VPN","",0):mark.hop(t.protocol(),tunnel);
             events.add(new Event(a.asLong(),ap,b.asLong(),bp,t.protocol(),t.vlan(),t.dropped(),t.start(),t.finish(),t.bytes(),hint.phase(),hint.item(),hint.count()));

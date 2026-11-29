@@ -16,6 +16,9 @@ public final class CableKind {
             case "fiber"->x.equals("fiber")&&y.equals("fiber")||x.equals("fronthaul")&&y.equals("fronthaul");
             case "serial_dce","serial_dte"->x.equals("serial")&&y.equals("serial");
             case "phone"->x.equals("phone")&&y.equals("phone");
+            case "hdmi"->x.equals("hdmi")&&y.equals("hdmi")
+                    &&(a.portName(ap).equals("HDMIOut")&&b.portName(bp).equals("HDMIIn")
+                    ||a.portName(ap).equals("HDMIIn")&&b.portName(bp).equals("HDMIOut"));
             case "console"->ConsoleLink.compatible(a,ap,b,bp);
             case "async"->x.equals("async")&&y.equals("console")||y.equals("async")&&x.equals("console");
             default->EXTRA_MEDIA.containsKey(type)&&x.equals(EXTRA_MEDIA.get(type))&&y.equals(EXTRA_MEDIA.get(type));

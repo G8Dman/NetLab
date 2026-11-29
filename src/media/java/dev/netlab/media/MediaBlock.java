@@ -27,7 +27,7 @@ public class MediaBlock extends DeviceBlock {
         if(!level.isClientSide&&level.getBlockEntity(pos) instanceof DeviceEntity host&&player instanceof ServerPlayer serverPlayer)MediaService.open(serverPlayer,new MediaRef(host,0,host.device));
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
-    @Override protected VoxelShape getShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){return orientShape(state,switch(kind){case MediaHardware.PHONE->box(1,0,1,15,8,14);case MediaHardware.SPEAKER->box(2,0,2,14,15,14);default->box(0,0,1,16,4,14);});}
+    @Override protected VoxelShape getShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){return orientShape(state,switch(kind){case MediaHardware.PHONE->box(1,0,1,15,8,14);default->box(0,0,1,16,4,14);});}
     @Override protected List<ItemStack> getDrops(BlockState state,LootParams.Builder loot){var be=loot.getOptionalParameter(LootContextParams.BLOCK_ENTITY);return be instanceof DeviceEntity h?List.of(MemoryCards.deviceItem(this,h.device)):super.getDrops(state,loot);}
     @Override public BlockState playerWillDestroy(Level level,BlockPos pos,BlockState state,Player player){if(!level.isClientSide&&player.isCreative()&&level.getBlockEntity(pos) instanceof DeviceEntity h)popResource(level,pos,MemoryCards.deviceItem(this,h.device));return super.playerWillDestroy(level,pos,state,player);}
 }

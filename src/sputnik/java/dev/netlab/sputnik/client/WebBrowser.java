@@ -20,6 +20,8 @@ public final class WebBrowser extends CefBrowserOsr {
     private record Frame(byte[] bgra,int w,int h){}
     private static final class Texture extends RinkuRenderer {Texture(){super(false);}void paint(Frame f){var data=org.lwjgl.system.MemoryUtil.memAlloc(f.bgra.length);try{data.put(f.bgra).flip();super.onPaint(data,f.w,f.h);}finally{org.lwjgl.system.MemoryUtil.memFree(data);}}void destroy(){cleanup();}}
     private final AtomicReference<Frame> image=new AtomicReference<>(),popup=new AtomicReference<>();private final Texture texture=new Texture(),popupTexture=new Texture();private volatile Rectangle popupRect=new Rectangle();private volatile boolean popupShown;private int buttons;private volatile boolean closed;
+    private final AtomicReference<Frame> projection=new AtomicReference<>();
+    private volatile boolean sharing;
     public volatile String error="",title="",address="about:blank";
     public WebBrowser(CefClient client,CefRequestContext context){super(client,"about:blank",false,context);texture.initialize();popupTexture.initialize();setCloseAllowed();}
     public void readyView(){wasResized(browser_rect_.width,browser_rect_.height);notifyScreenInfoChanged();}
@@ -27,7 +29,16 @@ public final class WebBrowser extends CefBrowserOsr {
     public ResourceLocationHandle frameHandle(){Frame f=image.getAndSet(null);if(f!=null)texture.paint(f);return texture.isTextureReady()?new ResourceLocationHandle(texture.getTextureIdentifier()):null;}
     public record ResourceLocationHandle(net.minecraft.resources.ResourceLocation texture){}
     public void resize(int w,int h){w=Math.clamp(w,64,1920);h=Math.clamp(h,64,1080);if(browser_rect_.width!=w||browser_rect_.height!=h){browser_rect_=new Rectangle(0,0,w,h);wasResized(w,h);}}
-    @Override public void onPaint(CefBrowser browser,boolean pop,Rectangle[] dirty,ByteBuffer bytes,int w,int h){if(closed||w<=0||h<=0||w>4096||h>4096)return;byte[] copy=new byte[Math.multiplyExact(Math.multiplyExact(w,h),4)];bytes.duplicate().get(copy);(pop?popup:image).set(new Frame(copy,w,h));}
+    @Override public void onPaint(CefBrowser browser,boolean pop,Rectangle[] dirty,ByteBuffer bytes,int w,int h){if(closed||w<=0||h<=0||w>4096||h>4096)return;byte[] copy=new byte[Math.multiplyExact(Math.multiplyExact(w,h),4)];bytes.duplicate().get(copy);var frame=new Frame(copy,w,h);(pop?popup:image).set(frame);if(!pop&&sharing)projection.set(frame);}
+    public void project(boolean enabled){
+        sharing=enabled;
+        projection.set(enabled?image.get():null);
+        if(enabled)invalidate(CefPaintElementType.PET_VIEW);
+    }
+    public byte[] takeProjection() throws java.io.IOException {
+        var frame=projection.getAndSet(null);
+        return frame==null?null:dev.netlab.core.ProjectionFrame.encode(frame.bgra(),frame.w(),frame.h());
+    }
     @Override public void onPopupShow(CefBrowser b,boolean shown){popupShown=shown;}
     @Override public void onPopupSize(CefBrowser b,Rectangle rect){popupRect=rect;}
     public void draw(GuiGraphics g,int x,int y,int w,int h){Frame f=image.getAndSet(null);if(f!=null)texture.paint(f);if(texture.isTextureReady())g.blit(texture.getTextureIdentifier(),x,y,w,h,0,0,texture.getTextureWidth(),texture.getTextureHeight(),texture.getTextureWidth(),texture.getTextureHeight());if(popupShown){Frame p=popup.getAndSet(null);if(p!=null)popupTexture.paint(p);var r=popupRect;if(popupTexture.isTextureReady())g.blit(popupTexture.getTextureIdentifier(),x+r.x*w/browser_rect_.width,y+r.y*h/browser_rect_.height,r.width*w/browser_rect_.width,r.height*h/browser_rect_.height,0,0,r.width,r.height,r.width,r.height);}}

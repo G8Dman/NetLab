@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " Q ",
-    "BMB",
-    " G "
-  ],
-  "key": {
-    "Q": {
-      "item": "minecraft:quartz"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 2
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:quartz",
+      "count": 1
     },
-    "M": {
-      "item": "netlab:cisco_memory_card"
+    {
+      "id": "netlab:cisco_memory_card",
+      "count": 1
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabmedia:phone_sip_module",
-    "count": 1
+    "id": "netlabmedia:phone_sip_module"
   }
 }

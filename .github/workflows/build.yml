@@ -1,4 +1,4 @@
-name: Build six NetLab mods
+name: Build NetLab
 
 on: [push, pull_request]
 
@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Build all mods and check the model without launching Minecraft
+      - name: Build NetLab and check the model without launching Minecraft
         if: runner.os != 'Windows'
         run: ./dev.sh build
 

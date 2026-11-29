@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "QAQ",
-    "CRC",
-    "QAQ"
-  ],
-  "key": {
-    "Q": {
-      "item": "minecraft:quartz"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 2
     },
-    "A": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:quartz",
+      "count": 4
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:repeater"
+    {
+      "id": "minecraft:repeater",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabautomation:module_nl_server_accelerator",
-    "count": 1
+    "id": "netlabautomation:module_nl_server_accelerator"
   }
 }

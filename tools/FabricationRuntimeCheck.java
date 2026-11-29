@@ -6,9 +6,11 @@ import net.minecraft.core.registries.*;
 import net.minecraft.resources.*;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.flag.FeatureFlags;
 import java.util.*;
@@ -23,39 +25,35 @@ public class FabricationRuntimeCheck {
         ((MappedRegistry<?>)BuiltInRegistries.DATA_COMPONENT_TYPE).unfreeze();Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,ResourceLocation.fromNamespaceAndPath("netlab","configuration"),net.minecraft.core.component.DataComponentType.<net.minecraft.nbt.CompoundTag>builder().persistent(net.minecraft.nbt.CompoundTag.CODEC).networkSynchronized(net.minecraft.network.codec.StreamCodec.of((buffer,value)->{},buffer->new net.minecraft.nbt.CompoundTag())).build());
         ((MappedRegistry<?>)BuiltInRegistries.BLOCK).unfreeze();((MappedRegistry<?>)BuiltInRegistries.ITEM).unfreeze();((MappedRegistry<?>)BuiltInRegistries.MENU).unfreeze();((MappedRegistry<?>)BuiltInRegistries.BLOCK_ENTITY_TYPE).unfreeze();
         for(var entry:NetLab.BLOCKS.getEntries()){
-            var id=entry.getId();Block block=id.getPath().equals("module_assembler")?new ModuleAssemblerBlock(BlockBehaviour.Properties.of()):new Block(BlockBehaviour.Properties.of());
+            var id=entry.getId();Block block=switch(id.getPath()){
+                case "module_assembler"->new ModuleAssemblerBlock(BlockBehaviour.Properties.of());
+                case "projector"->new ProjectorBlock(BlockBehaviour.Properties.of());
+                default->new Block(BlockBehaviour.Properties.of());
+            };
             Registry.register(BuiltInRegistries.BLOCK,id,block);
         }
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,ResourceLocation.parse("netlab:projector"),
+                BlockEntityType.Builder.of(ProjectorEntity::new,NetLab.PROJECTOR.get()).build(null));
         for(var entry:NetLab.ITEMS.getEntries()){
             String module=Hardware.CATALOG.keySet().stream().filter(m->ModuleItem.itemId(m).equals(entry.getId().getPath())).findFirst().orElse(null);
-            String cable=entry.getId().getPath();Item item=cable.equals("power_cable")||cable.equals("wall_power_cable")?new PowerCableItem(new Item.Properties(),cable.equals("wall_power_cable")):cable.endsWith("_cable")?new CableItem(new Item.Properties(),cable.equals("ethernet_cable")?"copper":cable.substring(0,cable.length()-6)):module!=null?new ModuleItem(new Item.Properties(),module):BuiltInRegistries.BLOCK.containsKey(entry.getId())?new BlockItem(BuiltInRegistries.BLOCK.get(entry.getId()),new Item.Properties()):new Item(new Item.Properties());Registry.register(BuiltInRegistries.ITEM,entry.getId(),item);if(item instanceof BlockItem blockItem)blockItem.registerBlocks(Item.BY_BLOCK,item);
+            String cable=entry.getId().getPath();Item item=cable.equals("rack_power_supply")?new RackSupplyItem(new Item.Properties()):cable.equals("power_cable")||cable.equals("wall_power_cable")?new PowerCableItem(new Item.Properties(),cable.equals("wall_power_cable")):cable.endsWith("_cable")?new CableItem(new Item.Properties(),cable.equals("ethernet_cable")?"copper":cable.substring(0,cable.length()-6)):module!=null?new ModuleItem(new Item.Properties(),module):BuiltInRegistries.BLOCK.containsKey(entry.getId())?new BlockItem(BuiltInRegistries.BLOCK.get(entry.getId()),new Item.Properties()):new Item(new Item.Properties());Registry.register(BuiltInRegistries.ITEM,entry.getId(),item);if(item instanceof BlockItem blockItem)blockItem.registerBlocks(Item.BY_BLOCK,item);
         }
         Registry.register(BuiltInRegistries.MENU,ResourceLocation.fromNamespaceAndPath("netlab","module_assembler"),new MenuType<>(ModuleAssemblerMenu::new,FeatureFlags.VANILLA_SET));
-        for(int index=0;index<ModuleFabrication.MODULES.size();index++){
-            var inventory=new Inventory(null);var menu=new ModuleAssemblerMenu(1,inventory);var cost=ModuleFabrication.cost(ModuleFabrication.MODULES.get(index));
-            check(menu.clickMenuButton(null,index),"valid module selection");
-            menu.getSlot(0).set(new ItemStack(NetLab.BASIC_BOARD.get(),cost.boards()));menu.getSlot(1).set(new ItemStack(Items.COPPER_INGOT,cost.copper()));
-            check(menu.getSlot(3).getItem().isEmpty(),"missing redstone cannot produce module");
-            menu.getSlot(2).set(new ItemStack(Items.REDSTONE,cost.redstone()));check(menu.canCraft(),"exact quantities fabricate");
-            var taken=menu.quickMoveStack(null,3);
-            check(taken.is(NetLab.MODULE_ITEMS.get(ModuleFabrication.MODULES.get(index)).get())&&taken.getCount()==1,"shift click yields correct module");
-            check(menu.getSlot(0).getItem().isEmpty()&&menu.getSlot(1).getItem().isEmpty()&&menu.getSlot(2).getItem().isEmpty(),"craft consumes exact quantities once");
-            check(menu.quickMoveStack(null,3).isEmpty()&&!menu.canCraft(),"empty station cannot duplicate output");
-            int amount=0;for(int i=0;i<inventory.getContainerSize();i++)if(inventory.getItem(i).is(taken.getItem()))amount+=inventory.getItem(i).getCount();
-            check(amount==1,"one crafted module reaches inventory");
-        }
-        var full=new Inventory(null);for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.COBBLESTONE,64));
-        var menu=new ModuleAssemblerMenu(2,full);var c=menu.cost();
-        menu.getSlot(0).set(new ItemStack(NetLab.BASIC_BOARD.get(),c.boards()));menu.getSlot(1).set(new ItemStack(Items.COPPER_INGOT,c.copper()));menu.getSlot(2).set(new ItemStack(Items.REDSTONE,c.redstone()));
-        check(menu.quickMoveStack(null,3).isEmpty()&&menu.canCraft(),"full inventory preserves ingredients and output");
-        check(!menu.clickMenuButton(null,-1)&&!menu.clickMenuButton(null,9999),"invalid selection rejected");
-        menu.getSlot(1).set(new ItemStack(Items.STONE,64));check(!menu.canCraft()&&menu.getSlot(3).getItem().isEmpty(),"wrong ingredient cannot fabricate");
+        ((MappedRegistry<?>)BuiltInRegistries.RECIPE_TYPE).unfreeze();
+        ((MappedRegistry<?>)BuiltInRegistries.RECIPE_SERIALIZER).unfreeze();
+        var assemblyId=ResourceLocation.parse("netlab:module_assembly");
+        Registry.register(BuiltInRegistries.RECIPE_TYPE,assemblyId,RecipeType.<ModuleAssemblyRecipe>simple(assemblyId));
+        Registry.register(BuiltInRegistries.RECIPE_SERIALIZER,assemblyId,ModuleAssemblyRecipe.SERIALIZER);
         var ops=RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE,RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
         var obtainable=new HashSet<String>(List.of("netlab:ciscium_ore","netlab:deepslate_ciscium_ore","netlab:raw_ciscium"));
         for(var entry:dev.netlab.automation.Automation.BLOCKS.getEntries()){
             String kind=switch(entry.getId().getPath()){case "management_server"->"server";case "multiinterface"->"endpoint";default->"sniffer";};
-            Registry.register(BuiltInRegistries.BLOCK,entry.getId(),new dev.netlab.automation.AutomationBlock(BlockBehaviour.Properties.of(),kind));
+            Block block=entry.getId().getPath().equals("external_power_supply")
+                    ?new dev.netlab.automation.ExternalPowerBlock(BlockBehaviour.Properties.of())
+                    :new dev.netlab.automation.AutomationBlock(BlockBehaviour.Properties.of(),kind);
+            Registry.register(BuiltInRegistries.BLOCK,entry.getId(),block);
         }
+        List<RecipeHolder<?>> assembly=new ArrayList<>();
         for(String folder:new String[]{"src/main/resources/data/netlab/recipe","src/automation/resources/data/netlabautomation/recipe"}){
             // Recipe parsing additionally checks all custom result and ingredient item IDs.
             for(var entry:dev.netlab.automation.Automation.ITEMS.getEntries())if(!BuiltInRegistries.ITEM.containsKey(entry.getId())){
@@ -67,6 +65,11 @@ public class FabricationRuntimeCheck {
                 var json=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file));
                 var recipe=net.minecraft.world.item.crafting.Recipe.CODEC.parse(ops,json).getOrThrow();var result=recipe.getResultItem(RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));check(!result.isEmpty(),"recipe result: "+file);
                 obtainable.add(BuiltInRegistries.ITEM.getKey(result.getItem()).toString());
+                if(recipe instanceof ModuleAssemblyRecipe module){
+                    String name=file.getFileName().toString().replace(".json","");
+                    String namespace=file.getParent().getParent().getFileName().toString();
+                    assembly.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(namespace,name),module));
+                }
                 if(recipe instanceof net.minecraft.world.item.crafting.CraftingRecipe crafting){
                     var definition=json.getAsJsonObject();var stacks=new ArrayList<ItemStack>();int width=3,height=3;
                     if(definition.has("pattern")){
@@ -89,15 +92,72 @@ public class FabricationRuntimeCheck {
         check(net.minecraft.world.level.levelgen.feature.ConfiguredFeature.DIRECT_CODEC.parse(ops,ore).result().isPresent(),"configured ore feature parses");
         var placement=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/data/netlab/worldgen/placed_feature/ore_ciscium.json"))).getAsJsonObject();
         for(var modifier:placement.getAsJsonArray("placement"))check(net.minecraft.world.level.levelgen.placement.PlacementModifier.CODEC.parse(ops,modifier).result().isPresent(),"ore placement modifier parses: "+modifier);
-        var batchInventory=new Inventory(null);var batch=new ModuleAssemblerMenu(3,batchInventory);var cost=batch.cost();
-        batch.getSlot(0).set(new ItemStack(NetLab.BASIC_BOARD.get(),cost.boards()*3));batch.getSlot(1).set(new ItemStack(Items.COPPER_INGOT,cost.copper()*3));batch.getSlot(2).set(new ItemStack(Items.REDSTONE,cost.redstone()*3));
-        var normal=batch.getSlot(3).remove(1);batch.getSlot(3).onTake(null,normal);
-        check(normal.getCount()==1&&batch.getSlot(0).getItem().getCount()==cost.boards()*2,"ordinary pickup consumes one recipe");
-        check(!batch.quickMoveStack(null,3).isEmpty()&&!batch.quickMoveStack(null,3).isEmpty()&&batch.quickMoveStack(null,3).isEmpty(),"remaining ingredients support exactly two more crafts");
+        var registries=RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var manager=new RecipeManager(registries);
+        manager.replaceRecipes(assembly);
+        var moduleRecipes=ModuleAssemblyRecipe.sorted(manager);
+        checkAssemblyMenu(moduleRecipes);
+
+        var power=dev.netlab.automation.Automation.EXTERNAL_POWER.get();
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,ResourceLocation.parse("netlabautomation:external_power_supply"),
+                BlockEntityType.Builder.of(dev.netlab.automation.ExternalPowerEntity::new,power).build(null));
+        for(var facing:net.minecraft.core.Direction.Plane.HORIZONTAL){
+            var block=power.defaultBlockState().setValue(DeviceBlock.FACING,facing);
+            var external=(dev.netlab.automation.ExternalPowerEntity)power.newBlockEntity(BlockPos.ZERO,block);
+            check(external.device.ports.isEmpty()&&!Hardware.powered(external.device)&&external.energy==0,"external FE bridge has no network port or store");
+            var jack=PowerGeometry.jacks(external);
+            check(jack.size()==1&&jack.getFirst().port()==PowerGeometry.BOARD_IN&&!jack.getFirst().output(),"external power has one real NetLab cable input");
+            var socket=PowerGeometry.point(external,PowerGeometry.BOARD_IN);
+            var outward=net.minecraft.world.phys.Vec3.atLowerCornerOf(facing.getOpposite().getNormal());
+            var hit=new net.minecraft.world.phys.BlockHitResult(socket.subtract(outward.scale(.002)),facing.getOpposite(),BlockPos.ZERO,false);
+            check(PowerGeometry.clicked(external,hit,socket.add(outward.scale(2)))==PowerGeometry.BOARD_IN,"cable can hit the rear inlet for each rotation");
+        }
         management(RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
         portableConfiguration();
         System.out.println(checks+" real menu/recipe/configuration checks passed; no client, server or world launched.");
     }
+    static void checkAssemblyMenu(List<RecipeHolder<ModuleAssemblyRecipe>> recipes) {
+        int resultSlot=ModuleAssemblerMenu.RESULT_SLOT;
+        for(int index=0;index<recipes.size();index++){
+            var inventory=new Inventory(null);
+            var menu=new ModuleAssemblerMenu(1,inventory,ContainerLevelAccess.NULL,recipes);
+            check(menu.clickMenuButton(null,index),"valid selection");
+            var spec=recipes.get(index).value();
+            for(int i=0;i<spec.inputs().size();i++){
+                for(int j=0;j<spec.inputs().size();j++)
+                    menu.getSlot(j).set(spec.inputs().get(j).copyWithCount(spec.inputs().get(j).getCount()-(i==j?1:0)));
+                check(!menu.canCraft()&&menu.getSlot(resultSlot).getItem().isEmpty(),"missing material rejects module: "+recipes.get(index).id());
+            }
+            fill(menu,1);
+            check(menu.canCraft()&&menu.getSlot(resultSlot).getItem().is(spec.result().getItem()),"exact quantities produce chosen module");
+            var taken=menu.quickMoveStack(null,resultSlot);
+            check(ItemStack.matches(taken,spec.result()),"shift click yields exactly one correct module");
+            check(!menu.canCraft()&&menu.quickMoveStack(null,resultSlot).isEmpty(),"one craft consumes the exact materials");
+            check(inventory.items.stream().filter(stack->stack.is(taken.getItem())).mapToInt(ItemStack::getCount).sum()==1,"one result enters inventory");
+        }
+        var full=new Inventory(null);
+        for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        var menu=new ModuleAssemblerMenu(2,full,ContainerLevelAccess.NULL,recipes);
+        fill(menu,1);
+        check(menu.quickMoveStack(null,resultSlot).isEmpty()&&menu.canCraft(),"full inventory preserves both ingredients and output");
+        check(!menu.clickMenuButton(null,-1)&&!menu.clickMenuButton(null,recipes.size()),"invalid selection rejected");
+        menu.getSlot(0).set(new ItemStack(Items.STONE,64));
+        check(!menu.canCraft(),"an unrelated ingredient rejects craft");
+        var batch=new ModuleAssemblerMenu(3,new Inventory(null),ContainerLevelAccess.NULL,recipes);
+        fill(batch,3);
+        var normal=batch.getSlot(resultSlot).remove(1);
+        batch.getSlot(resultSlot).onTake(null,normal);
+        check(normal.getCount()==1&&batch.getSlot(0).getItem().getCount()==batch.recipe().inputs().getFirst().getCount()*2,
+                "ordinary pickup consumes one recipe");
+        check(!batch.quickMoveStack(null,resultSlot).isEmpty()&&!batch.quickMoveStack(null,resultSlot).isEmpty()
+                &&batch.quickMoveStack(null,resultSlot).isEmpty(),"remaining ingredients support exactly two more crafts");
+    }
+
+    private static void fill(ModuleAssemblerMenu menu,int batches){
+        var materials=menu.recipe().inputs();
+        for(int i=0;i<materials.size();i++)menu.getSlot(i).set(materials.get(i).copyWithCount(materials.get(i).getCount()*batches));
+    }
+
     static final class HeadlessDevice extends DeviceEntity {
         HeadlessDevice(DeviceBlock block){super(net.minecraft.world.level.block.entity.BlockEntityType.Builder.<DeviceEntity>of((pos,state)->null,block).build(null),BlockPos.ZERO,block.defaultBlockState());}
     }

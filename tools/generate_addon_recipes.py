@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Survival recipes for Mobile/Sputnik and optional Pocket modules; no cross-addon ingredients."""
 from pathlib import Path
+from collections import Counter
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,15 @@ def write(root, path, value):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
 
+def module_recipe(root, namespace, name, pattern, key):
+    counts = Counter(key[s] for s in ''.join(pattern) if s != ' ')
+    materials = sorted(counts, key=lambda item: item not in (A, B))
+    write(root, 'recipe/' + name + '.json', {
+        'type': 'netlab:module_assembly',
+        'ingredients': [{'id': item, 'count': counts[item]} for item in materials],
+        'result': {'id': namespace + ':' + name}})
+    (root / 'advancement/recipes' / (name + '.json')).unlink(missing_ok=True)
+
 
 def recipe(addon, name, pattern, key, count=1):
     if name.endswith("_cable"):
@@ -21,6 +31,9 @@ def recipe(addon, name, pattern, key, count=1):
     namespace = 'netlab' + addon
     root = ROOT / 'src' / addon / 'resources/data' / namespace
     assert set(''.join(pattern)) - {' '} == set(key), name
+    if name.startswith('module_') or name.startswith('phone_') and name.endswith('_module'):
+        module_recipe(root, namespace, name, pattern, key)
+        return
     data = {'type': 'minecraft:crafting_shaped', 'category': 'misc', 'pattern': pattern,
             'key': {k: {'item': v} for k, v in key.items()}, 'result': {'id': namespace + ':' + name, 'count': count}}
     write(root, 'recipe/' + name + '.json', data)
@@ -71,7 +84,7 @@ def main():
     recipe('automation', 'phone_automation_module', [' C ', 'BMB', ' G '], {'C': 'minecraft:comparator', 'B': A, 'M': M, 'G': G})
     write(ROOT / 'src/mobile/resources/assets/netlabmobile', 'models/item/phone_terminal_module.json', {
         'parent': 'minecraft:item/generated', 'textures': {'layer0': 'netlabmobile:item/module_nl_mob_control'}})
-    print('Generated 31 addon crafting recipes and recipe-book unlocks. Operator SIMs are issued by the SIM station.')
+    print('Generated addon crafting and module assembly recipes. Operator SIMs are issued by the SIM station.')
 
 
 if __name__ == '__main__':

@@ -35,9 +35,11 @@ public final class DiagnosticsOverlay {
             lines.add("ПКМ: краситель или подписанная бирка");
         }else if(mc.hitResult instanceof BlockHitResult block&&mc.level.getBlockEntity(block.getBlockPos()) instanceof DeviceEntity d){
             int selected=CableGeometry.clickedPort(d,block,mc.player);
-            int offset=selected>=0?selected/128*128:((DeviceBlock)d.getBlockState().getBlock()).rack&&block.getLocation().y-block.getBlockPos().getY()>=.5?128:0;
+            int bay=selected>=0?selected/128:d.bayCount()>1?CableGeometry.rackBay(d,block,mc.player):0;
+            int offset=bay*128;
             var device=d.portDevice(offset);
-            if(device==null||device.kind.equals("rack")){lines.add("NETLAB / пустая ячейка шкафа");}
+            if(bay<0){lines.add("NETLAB / "+PowerSystem.supplyStatus(d));}
+            else if(device==null||device.kind.equals("rack")){lines.add("NETLAB / пустая ячейка шкафа");}
             else{
                 lines.add("NETLAB / "+device.hostname);
                 String extra=FrontPanel.extraStatus(d,offset/128);if(!extra.isBlank())lines.add(extra);

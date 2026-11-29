@@ -26,7 +26,8 @@ public final class PortLayout {
     public static String shortName(String name){return name.replace("GigabitEthernet","Gi").replace("FastEthernet","Fa").replace("Ethernet","Et");}
     public static List<Jack> jacks(Device d,boolean rack,int bay){
         if(!supported(d))return List.of();var custom=profile(d);
-        if(custom!=null){if(!rack)return custom.jacks();return custom.jacks().stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,(bay==0?.12:.62)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();}
+        if(d.kind.equals("projector"))return List.of(new Jack(0,.50,.25,.061,.14,.08,false,"hdmi"));
+        if(custom!=null){if(!rack)return custom.jacks();return custom.jacks().stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,RackLayout.baseY(bay)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();}
         var data=new ArrayList<Integer>();var consoles=new ArrayList<Integer>();
         for(int i=0;i<d.ports.size();i++){var p=d.ports.get(i);if(p.hidden||p.virtual||"wireless".equals(p.medium)||"cellular".equals(p.medium))continue;(p.console?consoles:data).add(i);}
         if(d.kind.equals("pc")){
@@ -40,7 +41,7 @@ public final class PortLayout {
             for(int i=0;i<data.size();i++)out.add(new Jack(data.get(i),.34,.20,.115,.125,.11,false,CableKind.medium(d,data.get(i))));
             for(int i=0;i<consoles.size();i++)out.add(new Jack(consoles.get(i),.66,.20,.115,.125,.11,true,"console"));
             if(!rack)return List.copyOf(out);
-            return out.stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,(bay==0?.12:.62)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();
+            return out.stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,RackLayout.baseY(bay)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();
         }
         data.sort((a,b)->InterfaceOrder.compare(d.portName(a),d.portName(b)));
         boolean pairs=d.kind.equals("switch")&&d.hardware!=null&&paired(d.hardware.profile);
@@ -55,7 +56,7 @@ public final class PortLayout {
         }
         for(int i=0;i<consoles.size();i++)out.add(new Jack(consoles.get(i),.918,.125,.10,.075,.082,true,"console"));
         if(!rack)return List.copyOf(out);
-        return out.stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,(bay==0?.12:.62)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();
+        return out.stream().map(j->new Jack(bay*128+j.port,.06+j.x*.88,RackLayout.baseY(bay)+j.y,.02+j.z*.9,j.width*.88,j.height,j.console,j.medium)).toList();
     }
     public static int pick(Device d,boolean rack,int bay,double x,double y){
         for(var jack:jacks(d,rack,bay))if(jack.contains(x,y))return jack.port;return -1;

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_copper": {
+    "has_material": {
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
@@ -20,7 +20,7 @@
   },
   "requirements": [
     [
-      "has_copper",
+      "has_material",
       "has_the_recipe"
     ]
   ],

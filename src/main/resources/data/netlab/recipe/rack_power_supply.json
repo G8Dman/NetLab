@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "III",
-    "CBC",
-    "IRI"
-  ],
-  "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:basic_circuit_board",
+      "count": 1
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 5
     },
-    "B": {
-      "item": "netlab:basic_circuit_board"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:redstone",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlab:rack_power_supply",
-    "count": 1
+    "id": "netlab:rack_power_supply"
   }
 }

@@ -29,7 +29,9 @@ public final class RackDevices {
     public static Device restore(ItemStack stack,String kind){
         var tag=stack.has(NetLab.CONFIGURATION.get())?stack.get(NetLab.CONFIGURATION.get()):stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
         Device d=tag.contains("netlabDevice")?JSON.fromJson(StoredJson.get(tag,"netlabDevice"),Device.class):new Device(kind);
+        if(!d.kind.equals(kind)){var migrate=MIGRATIONS.get(kind);if(migrate!=null)migrate.accept(d);}
         if(!d.kind.equals(kind))throw new IllegalArgumentException("Device kind mismatch");if(!tag.contains("netlabDevice")&&INITIALIZERS.containsKey(kind))INITIALIZERS.get(kind).accept(d);d.normalize();if(tag.contains("netlabDevice"))MemoryCards.migrate(d);else MemoryCards.fresh(d);return d;
     }
+    public static final Map<String,java.util.function.Consumer<Device>> MIGRATIONS=new java.util.concurrent.ConcurrentHashMap<>();
     public static ItemStack item(Device d){var block=block(d.kind);if(block==null)return ItemStack.EMPTY;MemoryCards.sync(d);var stack=new ItemStack(block);var tag=new CompoundTag();StoredJson.put(tag,"netlabDevice",JSON.toJson(MemoryCards.saved(d)));stack.set(NetLab.CONFIGURATION.get(),tag);return stack;}
 }

@@ -1,0 +1,28 @@
+{
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 4
+    },
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 9
+    },
+    {
+      "id": "minecraft:redstone_block",
+      "count": 1
+    },
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 3
+    },
+    {
+      "id": "minecraft:comparator",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "netlab:module_nm_esw_161"
+  }
+}

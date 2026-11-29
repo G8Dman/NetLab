@@ -124,6 +124,11 @@ public final class Device implements java.io.Serializable {
   }
   public Device(String kind) {
     this.kind = kind;
+    if(kind.equals("projector")){
+      hostname="Projector";
+      Port hdmi=new Port(true);hdmi.name="HDMIIn";hdmi.medium="hdmi";ports.add(hdmi);
+      return;
+    }
     if(kind.equals("energy")||kind.equals("energy_source")){hostname=kind.equals("energy")?"Energy Cabinet":"Creative FE Source";return;}
     if(kind.equals("ap")){
       hostname="AccessPoint";wireless=new Wireless();

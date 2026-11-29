@@ -14,20 +14,15 @@ NetLab превращает Minecraft в учебную сетевую лабо�
 
 Это независимый учебный симулятор: Cisco IOS и образы операционных систем в комплект не входят. Поддержка команд и границы моделирования описаны в [аудите CLI](docs/COMMAND-AUDIT.md).
 
-## Готовые JAR — скачать и положить в mods
+## Скачать NetLab для Minecraft 1.21.1
 
-**[Открыть папку mods с шестью готовыми модами](mods/)** — JAR хранятся прямо в Git, сборка исходников не требуется. Один комплект используется на **Windows 10/11 x64 и Linux x64**. В этой папке только моды NetLab; сторонние библиотеки, лаунчеры и Chromium в неё не включены.
+**[Скачать netlab-0.26.0-alpha.jar](https://github.com/G8Dman/NetLab/releases/download/netlab-mc1.21.1-v0.26.0-alpha/netlab-0.26.0-alpha.jar)** · [Все релизы](https://github.com/G8Dman/NetLab/releases) · [JAR в репозитории](mods/)
 
-| Готовый файл | Скачать |
-|---|---|
-| NetLab 0.23.4 | [netlab-0.23.4-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-0.23.4-alpha.jar) |
-| Automation 0.7.4 | [netlab-automation-0.7.4-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-automation-0.7.4-alpha.jar) |
-| Mobile 0.4.2 | [netlab-mobile-0.4.2-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-mobile-0.4.2-alpha.jar) |
-| Sputnik 0.3.2 | [netlab-sputnik-0.3.2-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-sputnik-0.3.2-alpha.jar) |
-| Media 0.2.5 | [netlab-media-0.2.5-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-media-0.2.5-alpha.jar) |
-| Academy 0.1.1 | [netlab-academy-0.1.1-alpha.jar](https://raw.githubusercontent.com/G8Dman/NetLab/main/mods/netlab-academy-0.1.1-alpha.jar) |
+Один JAR включает NetLab, Automation, Mobile, Sputnik, Media и Academy. При переходе со старого комплекта убери из `mods/` все шесть старых JAR NetLab. Внутренние идентификаторы блоков, предметов и сохранений остались прежними. Комплект рассчитан на Windows 10/11 x64 и Linux x64.
 
-**Скачивание открыто всем без регистрации и входа.** Ссылки выше скачивают JAR непосредственно. [Скачать все шесть модов одним ZIP](https://github.com/G8Dman/NetLab/releases/download/netlab-media-0.2.5/NetLab-1.21.1-mods.zip).
+**HDMI-проектор.** Подключи кабелем HDMI выход ноутбука к входу на задней панели проектора. Открой сайт в браузере ноутбука и нажми «Включить HDMI». Игроки возле проектора увидят страницу по мере прокрутки. Сворачивание браузера останавливает показ. Показ статичных изображений остаётся доступен через настройки проектора.
+
+**Обновления.** При запуске клиент проверяет релизы этого репозитория для своей версии Minecraft. При согласии он скачивает JAR, сверяет SHA-256 из GitHub и закрывает игру. Установщик заменяет файл после выхода, сохраняя предыдущий JAR в `netlab-updates/`. Запусти Minecraft снова. На выделенном сервере версию обновляет администратор.
 
 В сборках с AE2 можно [отключить только его автоматизацию](docs/UPDATE-AUTOMATION-0.7.3.md), сохранив ручное ME-хранилище. [Пример серверной конфигурации](config-examples/netlabautomation-server.toml); по умолчанию ограничение выключено.
 
@@ -37,24 +32,22 @@ NetLab превращает Minecraft в учебную сетевую лабо�
 
 | Что установить отдельно | Для чего | Где нужно |
 |---|---|---|
-| **Minecraft 1.21.1, NeoForge 21.1.265, полная Java 21** | Все моды NetLab | Клиент и сервер |
+| **Minecraft 1.21.1, NeoForge 21.1.265, полная Java 21** | NetLab | Клиент и сервер |
 | **[Rinku 3.0.4, NeoForge 1.21.1](https://modrinth.com/mod/rinku/version/JOrwMXrE)** | Chromium-браузер Sputnik и телевизоры Media | Только клиент |
-| **[Simple Voice Chat 1.21.1-2.6.27, NeoForge](https://modrinth.com/plugin/simple-voice-chat/version/iR08ksVF)** | Микрофонные звонки NetLab Media; реальный UDP-порт 24454 | Клиент и сервер с Media |
+| **[Simple Voice Chat 1.21.1-2.6.27, NeoForge](https://modrinth.com/plugin/simple-voice-chat/version/iR08ksVF)** | Микрофонные звонки NetLab Media; реальный UDP-порт 24454 | Клиент и сервер |
 
-Rinku сам скачивает Chromium под текущую ОС при первом запуске; для этого нужен интернет. Отдельно ставить Chrome/Chromium в систему не требуется. Если Sputnik не установлен, Rinku не нужен. Для Media нужны NetLab 0.23.3 или новее, Sputnik и Simple Voice Chat. Для звонков с Pocket установи Mobile. Для Automation и Mobile без Media дополнительных библиотечных модов не требуется. JEI, Sodium и Iris не являются зависимостями NetLab.
+Rinku при первом запуске скачивает Chromium под текущую ОС. Для этого нужен интернет. JEI, Sodium и Iris необязательны.
 
-## Шесть модов — одна лаборатория
+## Что входит в NetLab
 
-| Мод | Версия | Что добавляет |
-|---|---|---|
-| **NetLab** | `0.23.4-alpha` | Коммутаторы, маршрутизаторы, ПК, ноутбуки, Wi-Fi, физические порты, питание, CLI и наблюдение за пакетами. |
-| **NetLab Automation** | `0.7.4-alpha` | Сетевую передачу предметов и жидкостей, сервер автоматизации, правила, рецепты, нагрев и охлаждение; необязательный запрет автоматизации AE2 с сохранением ручного ME-хранилища. |
-| **NetLab Mobile** | `0.4.2-alpha` | Сотовую сеть: антенны на башнях игроков, RRU, BBU, ядро EPC, выпуск SIM и модемы для ПК/ноутбука. |
-| **NetLab Sputnik** | `0.3.2-alpha` | Спутниковую сеть: HUB, BUC/LNB, VSAT, интернет-шлюз, браузер настоящих сайтов и колонки с фоновым звуком. |
-| **NetLab Media** | `0.2.5-alpha` | IPTV с YouTube, RUTUBE, VK Видео и Twitch, телевизоры в мире, аудиоразветвитель и IP-телефонию через микрофон, включая Cisco Pocket. |
-| **NetLab Academy** | `0.1.1-alpha` | 215 учебных достижений в одной вкладке NetLab, 29 шагов основного курса и живой прогресс прямо в «Библии по CISCO». Ветки отсутствующих аддонов не загружаются. |
-
-Для полного комплекта нужен **NetLab 0.23.3-alpha или новее**. Academy, Automation, Mobile и Sputnik можно ставить отдельно с основным модом. Media дополнительно требует Sputnik и Simple Voice Chat. Для Academy сторонних библиотек нет.
+| Раздел | Возможности |
+|---|---|
+| **NetLab** | Коммутаторы, маршрутизаторы, ПК, ноутбуки, Wi-Fi, физические кабели, питание, CLI, анализ трафика и HDMI-проектор. |
+| **Automation** | Передача предметов и жидкостей, правила, рецепты, нагрев и охлаждение серверов. |
+| **Mobile** | Башенные антенны, радиомодули, EPC, выпуск SIM и мобильные клиенты. |
+| **Sputnik** | VSAT, интернет-шлюз, Chromium-браузер и колонки с фоновым звуком. |
+| **Media** | IPTV, телевизоры, аудиоразветвители и голосовая IP-телефония. |
+| **Academy** | Дерево достижений и учебный маршрут в «Библии по CISCO». |
 
 Обновление **NetLab 0.23.4 / Media 0.2.5** исправляет вылет диагностических очков при осмотре кабеля с недоступным портом. IPTV переиспользует плеер между роликами YouTube, колонки звучат независимо от направления взгляда, а пульт привязывается к приставке и переключает питание телевизора. [Управление телевизором и пультом](docs/NETLAB-IPTV.md#10-console-приставки-и-первый-просмотр).
 
@@ -121,15 +114,9 @@ Rinku сам скачивает Chromium под текущую ОС при пе�
 ## Установка
 
 1. Подготовь **Minecraft 1.21.1 / NeoForge 21.1.265 / Java 21**.
-2. Скачай JAR прямо из [папки mods](mods/) или из **Релизы / Releases**. Положи основной NetLab и нужные дополнения в папку `mods/` своей сборки. Удали старые версии тех же модов.
-3. Для **Sputnik** дополнительно установи на клиент [Rinku 3.0.4 для NeoForge 1.21.1](https://modrinth.com/mod/rinku). При первом использовании Rinku подготавливает Chromium. На выделенный сервер Rinku не нужен.
-4. Для совместной игры установи одинаковые версии выбранных модов на сервер и клиенты.
-
-| Компонент | Клиент | Сервер |
-|---|---|---|
-| NetLab | Да | Да |
-| Выбранные дополнения NetLab | Да | Да |
-| Rinku для Sputnik | Да | Нет |
+2. Скачай единый NetLab JAR из релиза и положи в `mods/`. Убери старый основной мод и отдельные JAR Automation, Mobile, Sputnik, Media и Academy.
+3. Установи Simple Voice Chat на клиент и сервер. Добавь Rinku 3.0.4 на клиент. Ссылки есть в таблице зависимостей выше.
+4. Для совместной игры используй одну версию NetLab на сервере и клиенте.
 
 Сторонние моды хранения, труб или энергии для базовой работы Automation не обязательны. Creative-генератор NetLab позволяет запитать учебный стенд.
 
@@ -156,7 +143,7 @@ Rinku сам скачивает Chromium под текущую ОС при пе�
 ./dev.sh build
 ```
 
-Скрипт получает проверенный по SHA-512 API Rinku, выбирает Java 21 и запускает Gradle Wrapper. Команда собирает все шесть JAR в `build/libs/` и выполняет проверки ядра. **Minecraft, сервер, мир и GameTest при этой сборке не запускаются.** Отдельная проверка модели: `./dev.sh coreTest`.
+Скрипт получает проверенный по SHA-512 API Rinku, выбирает Java 21 и запускает Gradle Wrapper. Команда собирает единый JAR в `build/libs/` и выполняет проверки ядра. **Minecraft, сервер, мир и GameTest при этой сборке не запускаются.** Отдельная проверка модели: `./dev.sh coreTest`.
 
 На Windows из CMD: `dev.cmd build`. Чтобы обновить готовые файлы в Git после сборки: `python tools/package_mods.py`.
 

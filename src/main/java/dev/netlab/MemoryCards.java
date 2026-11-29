@@ -90,12 +90,12 @@ public final class MemoryCards {
         if(canonical.startsWith("do "))canonical=canonical.substring(3);
         boolean save=ConfigurationCommands.isSave(canonical);
         if(!save&&!line.startsWith("memory ")&&!line.equals("show memory"))return null;
-        if(!RackDevices.allowed(p,target.entity(),target.id()==target.entity().slotId(1)?1:0))return "% Нет доступа к устройству";
+        if(!RackDevices.allowed(p,target.entity(),target.bay()))return "% Нет доступа к устройству";
         if(line.equals("show memory"))return status(target.device());
         if(!save&&cli.mode!=1&&!target.device().kind.equals("traffic"))return "% Сначала enable";
         try{
             if(save){ConsoleExtensions.flush(target);String result=write(target.device());target.entity().changed();return result;}
-            if(line.equals("memory read")){read(target.device());restoreServices(target.entity(),target.id()==target.entity().slotId(1)?1:0);}
+            if(line.equals("memory read")){read(target.device());restoreServices(target.entity(),target.bay());}
             else return "% write memory | memory read | show memory";
             target.entity().changed();return "Карта памяти: OK";
         }catch(IllegalArgumentException e){return "% "+e.getMessage();}
@@ -107,10 +107,10 @@ public final class MemoryCards {
         if(required(d)){var c=card(d);c.active=true;put(d,c);sync(d);}
         return result;
     }
-    public static void restoreServices(DeviceEntity host,int slot){var d=slot==0?host.device:host.upperDevice;if(d!=null&&host.getLevel() instanceof net.minecraft.server.level.ServerLevel level){if(d.kind.equals("router"))dev.netlab.api.VpnStore.get(level).restore(host.slotId(slot),d);if(d.kind.equals("traffic"))TrafficControllers.restore(level,d);}}
+    public static void restoreServices(DeviceEntity host,int slot){var d=host.bayDevice(slot);if(d!=null&&host.getLevel() instanceof net.minecraft.server.level.ServerLevel level){if(d.kind.equals("router"))dev.netlab.api.VpnStore.get(level).restore(host.slotId(slot),d);if(d.kind.equals("traffic"))TrafficControllers.restore(level,d);}}
     public static CommandGrammar.Completion complete(String prefix){if(!prefix.startsWith("memory")&&!prefix.startsWith("show mem"))return null;var choices=List.of("memory read","memory write","show memory").stream().filter(c->c.startsWith(prefix)).toList();return new CommandGrammar.Completion(choices.size()==1?choices.getFirst():prefix,choices);}
     public static CompoundTag publicTag(CompoundTag tag){
-        for(String key:List.of("device","upperDevice"))if(tag.contains(key)){
+        for(String key:DeviceEntity.DEVICE_TAGS)if(tag.contains(key)){
             var d=JSON.fromJson(StoredJson.get(tag,key),Device.class);d.extensions.remove("netlab.vpn");d.extensions.remove("netlab.trafficLease");
             if(d.router!=null){d.router.startup="";d.router.flash.clear();d.router.enableSecret="";d.router.rsaPrivate="";d.router.users.clear();}
             if(present(d)){var c=card(d);c.image="";put(d,c);}

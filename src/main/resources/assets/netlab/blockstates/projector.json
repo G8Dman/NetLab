@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "netlab:block/projector"
+    },
+    "facing=east": {
+      "model": "netlab:block/projector",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "netlab:block/projector",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "netlab:block/projector",
+      "y": 270
+    }
+  }
+}

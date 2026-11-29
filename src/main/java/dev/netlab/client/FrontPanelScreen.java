@@ -62,6 +62,8 @@ public final class FrontPanelScreen extends Screen {
                 button("Wi-Fi",left+8,top+115,70,()->PacketDistributor.sendToServer(new Packets.WifiRequest(pos,bay,"open","")));
             button("< Порты",left+83,top+115,80,()->{portPage=Math.max(0,portPage-1);});
             button("Порты >",left+w-88,top+115,80,()->{portPage=Math.min(Math.max(0,(state.ports().size()-1)/12),portPage+1);});
+            if(state.slots().stream().anyMatch(s->s.module().equals(Hardware.PACKET_ANALYZER)))
+                button("Анализатор пакетов",left+8,height-25,135,()->PacketDistributor.sendToServer(new InspectorPackets.Request(pos,bay,"open","",0,0)));
             button("Закрыть",left+w-88,height-25,80,this::onClose);return;
         }
         int y=top+65;

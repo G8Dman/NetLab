@@ -74,5 +74,4 @@ def main():
     for k,v in {'blank_sim':'Пустая SIM-карта','sim_card':'SIM-карта оператора','cisco_pocket':'Cisco Pocket','rf_cable':'Антенный RF-кабель','module_nl_mob_control':'NL-MOB-CONTROL','module_nl_mob_baseband':'NL-MOB-BASEBAND','module_nl_mob_fronthaul':'NL-MOB-FRONTHAUL','module_cisco_lte_modem':'CISCO-LTE-MODEM'}.items():
         ru['item.netlabmobile.'+k]=v;write(A/f'models/item/{k}.json',{'parent':'minecraft:item/generated','textures':{'layer0':'netlabmobile:item/'+k}})
     write(A/'lang/ru_ru.json',ru);write(A/'lang/en_us.json',{**{f'block.netlabmobile.{k}':v for k,v in zip(names,['LTE Sector Antenna','Remote Radio Unit (RRU)','Baseband Unit (BBU)','Mobile Core (EPC)','SIM Provisioning Station'])},**{k:v for k,v in ru.items() if k.startswith('item.')}})
-    write(ROOT/'data/minecraft/tags/block/mineable/pickaxe.json',{'replace':False,'values':['netlabmobile:'+x for x in names]})
 if __name__=='__main__':main()

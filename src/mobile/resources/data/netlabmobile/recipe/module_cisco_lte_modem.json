@@ -1,30 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "CQC",
-    "RBR",
-    "G G"
-  ],
-  "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 1
     },
-    "Q": {
-      "item": "minecraft:quartz"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:quartz",
+      "count": 1
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:redstone",
+      "count": 2
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 2
     }
-  },
+  ],
   "result": {
-    "id": "netlabmobile:module_cisco_lte_modem",
-    "count": 1
+    "id": "netlabmobile:module_cisco_lte_modem"
   }
 }

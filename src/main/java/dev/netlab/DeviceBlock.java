@@ -84,7 +84,9 @@ public class DeviceBlock extends Block implements EntityBlock {
   @Override public void setPlacedBy(Level l,BlockPos p,BlockState s,net.minecraft.world.entity.LivingEntity placer,ItemStack stack){
     if(placer instanceof ServerPlayer player)ItemConfigurations.reconcile(player,stack);
     if(!l.isClientSide&&l.getBlockEntity(p) instanceof DeviceEntity host&&(stack.has(NetLab.CONFIGURATION.get())||stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.EMPTY).copyTag().contains("netlabDevice"))){
-      host.device=dev.netlab.api.RackDevices.restore(stack,kind);PowerSystem.attached(host,0);host.changed();
+      host.device=dev.netlab.api.RackDevices.restore(stack,kind);
+      if(s.is(NetLab.LAPTOP.get()))dev.netlab.core.Hardware.addLaptopHdmi(host.device);
+      PowerSystem.attached(host,0);host.changed();
     }
     if(placer instanceof ServerPlayer player&&!l.isClientSide&&l.getBlockEntity(p) instanceof DeviceEntity host)dev.netlab.api.LearningEvents.emit(player,"placed",host,0);
   }
@@ -108,12 +110,17 @@ public class DeviceBlock extends Block implements EntityBlock {
       BlockState s, Level l, BlockPos p, Player player, BlockHitResult hit) {
     if (!l.isClientSide && l.getBlockEntity(p) instanceof DeviceEntity d) {
       if(kind.equals("energy")||kind.equals("energy_source")){player.displayClientMessage(net.minecraft.network.chat.Component.literal(PowerSystem.status(d,0)),false);return InteractionResult.SUCCESS;}
-      d.selectSlot(player.getUUID(), hit.getLocation().y-p.getY() >= .5 ? 1 : 0);
+      int slot=rack?CableGeometry.rackBay(d,hit,player):0;
+      if(slot<0){
+        player.displayClientMessage(net.minecraft.network.chat.Component.literal(PowerSystem.supplyStatus(d)),true);
+        return InteractionResult.SUCCESS;
+      }
+      d.selectSlot(player.getUUID(),slot);
       var target = d.selectedDevice(player.getUUID());
       if(target == null || target.kind.equals("rack")) return InteractionResult.PASS;
       if(target.kind.equals("ap")){WirelessMenu.send((ServerPlayer)player,d,0,"",true);return InteractionResult.SUCCESS;}
       if(!target.kind.equals("pc")){
-        FrontPanel.send((ServerPlayer)player,d,hit.getLocation().y-p.getY()>=.5&&rack?1:0,"");
+        if(dev.netlab.api.RackDevices.allowed((ServerPlayer)player,d,slot))FrontPanel.send((ServerPlayer)player,d,slot,"");
         return InteractionResult.SUCCESS;
       }
       ConsoleAccess.close(d,player.getUUID());
@@ -138,21 +145,19 @@ public class DeviceBlock extends Block implements EntityBlock {
     if (rack && stack.getItem() instanceof BlockItem bi
         && bi.getBlock() instanceof DeviceBlock db
         && dev.netlab.api.RackDevices.supported(db.kind)) {
-      if (!l.isClientSide) {
-        var entity=(DeviceEntity)l.getBlockEntity(p);
-        int slot=hit.getLocation().y-p.getY() >= .5 ? 1 : 0;
-        if(slot==1) {
-          if(entity.upperDevice!=null) return ItemInteractionResult.CONSUME;
-          entity.upperDevice=dev.netlab.api.RackDevices.restore(stack,db.kind); dev.netlab.core.Hardware.ensure(entity.upperDevice);entity.changed();
-          dev.netlab.api.RackDevices.installed((ServerPlayer)player,entity,slot);
-          if(!player.isCreative()||(stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)||stack.has(NetLab.CONFIGURATION.get())))stack.shrink(1);
+      if (!l.isClientSide && player.mayBuild() && l.getBlockEntity(p) instanceof DeviceEntity entity) {
+        int slot=CableGeometry.rackBay(entity,hit,player);
+        if(slot<0){
+          player.displayClientMessage(net.minecraft.network.chat.Component.literal("Нижний отсек предназначен для блока питания."),true);
           return ItemInteractionResult.CONSUME;
         }
-        if(!entity.device.kind.equals("rack"))return ItemInteractionResult.CONSUME;
-        // Keep the block entity: replacing the block would disconnect the occupied upper bay.
-        entity.device=dev.netlab.api.RackDevices.restore(stack,db.kind);
-        dev.netlab.core.Hardware.ensure(entity.device);entity.changed();
+        var installed=entity.bayDevice(slot);
+        if(installed!=null&&!installed.kind.equals("rack"))return ItemInteractionResult.CONSUME;
+        var board=dev.netlab.api.RackDevices.restore(stack,db.kind);
+        dev.netlab.core.Hardware.ensure(board);
+        entity.setRackBay(slot,board);
         dev.netlab.api.RackDevices.installed((ServerPlayer)player,entity,slot);
+        entity.changed();
         if (!player.isCreative()||(stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)||stack.has(NetLab.CONFIGURATION.get())))
           stack.shrink(1);
       }
@@ -165,7 +170,10 @@ public class DeviceBlock extends Block implements EntityBlock {
     if (!old.is(next.getBlock()) && l.getBlockEntity(p) instanceof DeviceEntity d){
       d.disconnectAll();PowerSystem.disconnectAll(d);
       if(rack&&d.rackSupply&&!l.isClientSide)popResource(l,p,new ItemStack(NetLab.RACK_SUPPLY.get()));
-      if(rack&&!l.isClientSide){popResource(l,p,dev.netlab.api.RackDevices.item(d.device));if(d.upperDevice!=null)popResource(l,p,dev.netlab.api.RackDevices.item(d.upperDevice));}
+      if(rack&&!l.isClientSide)for(int bay=0;bay<d.bayCount();bay++){
+        var board=d.bayDevice(bay);
+        if(board!=null)popResource(l,p,dev.netlab.api.RackDevices.item(board));
+      }
     }
     super.onRemove(old, l, p, next, moved);
   }
@@ -174,7 +182,9 @@ public class DeviceBlock extends Block implements EntityBlock {
     if(kind.equals("pc")&&entity instanceof DeviceEntity host)for(var stack:drops)if(stack.is(asItem())){
       var configured=MemoryCards.deviceItem(this,host.device);stack.set(NetLab.CONFIGURATION.get(),configured.get(NetLab.CONFIGURATION.get()));stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,configured.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA));
     }
-    if(!kind.equals("pc")&&entity instanceof DeviceEntity host)for(var d:java.util.Arrays.asList(host.device,host.upperDevice))if(d!=null&&MemoryCards.present(d)&&!rack){MemoryCards.sync(d);drops.add(MemoryCards.cardItem(d));}
+    if(!kind.equals("pc")&&!rack&&entity instanceof DeviceEntity host&&MemoryCards.present(host.device)){
+      MemoryCards.sync(host.device);drops.add(MemoryCards.cardItem(host.device));
+    }
     return drops;
   }
   @Override public BlockState playerWillDestroy(Level level,BlockPos pos,BlockState state,Player player){

@@ -3,13 +3,13 @@ loaderVersion="[2,)"
 license="All Rights Reserved"
 [[mods]]
 modId="netlabacademy"
-version="0.1.1-alpha"
+version="0.1.2-alpha"
 displayName="NetLab Academy"
 description='''One connected Minecraft advancement tree and live course progress in the CISCO Bible. Optional addon courses follow the server's installed mods.'''
 [[dependencies.netlabacademy]]
 modId="netlab"
 type="required"
-versionRange="[0.23.0-alpha,)"
+versionRange="[0.25.6-alpha,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.netlabacademy]]

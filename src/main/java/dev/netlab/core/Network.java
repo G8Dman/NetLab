@@ -38,7 +38,11 @@ public final class Network {
   public interface LinkTransit {long send(Network network,Wire wire,Endpoint from,long ready,int bytes,String protocol);}
   public final Map<String,LinkTransit> linkTransits=new HashMap<>();
   private byte[] currentPayload=new byte[0];
-  public record CapturePayload(byte[] bytes,boolean encrypted){}
+  public record FrameHeaders(String sourceMac,String destinationMac,String sourceIp,String destinationIp,
+                             int sourcePort,int destinationPort,String description){}
+  public record CapturePayload(byte[] bytes,boolean encrypted,FrameHeaders headers){
+    public CapturePayload(byte[] bytes,boolean encrypted){this(bytes,encrypted,null);}
+  }
   public final Map<Traffic,CapturePayload> wirePayloads=new HashMap<>();
   private boolean currentEncrypted;
   public byte[] currentPayload(){return currentPayload.clone();}
@@ -47,6 +51,8 @@ public final class Network {
   public java.util.function.BiFunction<Long,Packet,Packet> routerPayload=(id,packet)->packet;
   private boolean recording;
   private String frameSource="",frameDestination="",frameProtocol="ARP";
+  private String controlSource="",controlDestination="",controlDescription="";
+  private Packet framePacket;
   private String payloadProtocol="ICMP";
   public double mbps = 100, latencyMs = 1;
   private boolean refreshing;
@@ -240,7 +246,17 @@ public final class Network {
     int bytes=protocol.endsWith("ARP")||protocol.endsWith("NDP")?64:protocol.contains("DHCP")?300:frameBytes;
     var slot=clock.send(from,ready,bytes,Math.min(mbps,capacity),length,latencyMs,speedPolicy.speed(from,to,vlan,protocol));
     if(!deferCounters){p.sent++;q.received++;changed.add(from.device);changed.add(to.device);}
-    if(traffic.size()<2048){var event=new Traffic(from,to,protocol,vlan,false,slot.start(),slot.finish(),bytes);traffic.add(event);wirePayloads.put(event,new CapturePayload(currentPayload,currentEncrypted));}
+    if(traffic.size()<2048){
+      var event=new Traffic(from,to,protocol,vlan,false,slot.start(),slot.finish(),bytes);
+      traffic.add(event);
+      boolean control=protocol.endsWith("ARP")||protocol.endsWith("NDP")||protocol.contains("DHCP");
+      String dstMac=frameDestination.isEmpty()?"ff:ff:ff:ff:ff:ff":frameDestination;
+      var headers=control||framePacket==null
+          ?new FrameHeaders(frameSource,dstMac,controlSource,controlDestination,0,0,controlDescription)
+          :new FrameHeaders(frameSource,dstMac,framePacket.source,framePacket.destination,
+              framePacket.sourcePort,framePacket.destinationPort,"");
+      wirePayloads.put(event,new CapturePayload(control?new byte[0]:currentPayload,!control&&currentEncrypted,headers));
+    }
     return slot.finish();
   }
   private int effectiveVlan(Endpoint from,Endpoint to,int tag){
@@ -253,7 +269,10 @@ public final class Network {
     }
     var p=devices.get(from.device).ports.get(from.port);return switching.trunk(from.device,from.port)?switching.nativeVlan(p):switching.accessVlan(p);
   }
-  private void dropAt(Endpoint end){for(int i=traffic.size()-1;i>=0;i--){var t=traffic.get(i);if(t.to.equals(end)){traffic.set(i,new Traffic(t.from,t.to,t.protocol,t.vlan,true,t.start,t.finish,t.bytes));break;}}}
+  private void dropAt(Endpoint end){for(int i=traffic.size()-1;i>=0;i--){var t=traffic.get(i);if(t.to.equals(end)){
+    var dropped=new Traffic(t.from,t.to,t.protocol,t.vlan,true,t.start,t.finish,t.bytes);
+    traffic.set(i,dropped);var capture=wirePayloads.remove(t);if(capture!=null)wirePayloads.put(dropped,capture);break;
+  }}}
   private void mirror(Endpoint input,int vlan,long ready){
     var d=devices.get(input.device);d.os().spanSources.forEach((session,name)->{
       if(!name.equals(d.portName(input.port)))return;String dest=d.os().spanDestinations.get(session);if(dest==null)return;
@@ -283,6 +302,9 @@ public final class Network {
       if(six)origin.os().neighbors6.remove(address);else origin.os().arp.remove(address);
     }
     frameSource=Addressing.mac(from,port);frameDestination="";frameProtocol=six?"NDP":"ARP";
+    controlSource=six?linkLocal(from,port):origin.ports.get(port).ip;
+    controlDestination=address;
+    controlDescription=six?"Neighbor Solicitation":"ARP Request";
     for (var h : lanPeers(from, port)) {
       Device d = devices.get(h.end.device);
       var p = d.ports.get(h.end.port);
@@ -301,6 +323,7 @@ public final class Network {
           source.os().arp.put(address, mac + " " + source.portName(port));
         changed.add(from);
         frameSource=Addressing.mac(h.end.device,h.end.port);frameDestination=Addressing.mac(from,port);
+        controlDestination=controlSource;controlSource=address;controlDescription=six?"Neighbor Advertisement":"ARP Reply";
         var replies=lanPeers(h.end.device,h.end.port);cursor=Math.max(cursor,replies.stream().filter(peer->peer.end.device==from).mapToLong(Hop::arrival).min().orElse(cursor));
         frameSource=Addressing.mac(from,port);frameDestination=Addressing.mac(h.end.device,h.end.port);frameProtocol=payloadProtocol;
         var delivery=lanPeers(from,port).stream().filter(peer->peer.end.equals(h.end)).findFirst().orElse(null);if(delivery!=null)cursor=Math.max(cursor,delivery.arrival);return delivery;
@@ -505,6 +528,7 @@ public final class Network {
         return failed("Outbound ACL denied at " + d.hostname, path, packet, current);
       }
       payloadProtocol=packet.protocol.toUpperCase(Locale.ROOT);
+      framePacket=packet;
       Hop hop = arp(current, c.port, c.nextHop);
       if (hop == null)
         return failed("ARP unresolved for " + c.nextHop + " at " + d.hostname
@@ -757,6 +781,7 @@ public final class Network {
       return "% DHCP pending: interface is down";
     String key = id + ":" + port;
     boolean wasRecording=recording;recording=true;frameSource=Addressing.mac(id,port);frameDestination="";frameProtocol="DHCP-DISCOVER";
+    controlSource="0.0.0.0";controlDestination="255.255.255.255";controlDescription="DHCP Discover";
     List<Hop> peers;
     try{peers=lanPeers(id,port);}finally{recording=wasRecording;}
     record Offer(Device server, long id, String hint,Endpoint response,long arrival) {}
@@ -776,6 +801,7 @@ public final class Network {
     for (var offer : servers) {
       cursor=Math.max(cursor,offer.arrival);
       recording=true;frameSource=Addressing.mac(offer.response.device,offer.response.port);frameDestination=Addressing.mac(id,port);frameProtocol="DHCP-OFFER";
+      controlSource=offer.hint;controlDestination="255.255.255.255";controlDescription="DHCP Offer";
       boolean allowed;
       try{var response=lanPeers(offer.response.device,offer.response.port).stream().filter(h->h.end.equals(new Endpoint(id,port))).findFirst();allowed=response.isPresent();if(allowed)cursor=Math.max(cursor,response.get().arrival);}finally{recording=wasRecording;}
       if(!allowed)continue;

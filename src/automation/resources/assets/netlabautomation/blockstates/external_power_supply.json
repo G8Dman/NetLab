@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "netlabautomation:block/external_power_supply",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "netlabautomation:block/external_power_supply",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "netlabautomation:block/external_power_supply",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "netlabautomation:block/external_power_supply",
+      "y": 270
+    }
+  }
+}

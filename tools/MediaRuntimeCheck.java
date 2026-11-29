@@ -48,7 +48,10 @@ public final class MediaRuntimeCheck {
         missingCablePort();
         televisionAudioRange();
         televisionRemote(regs);
-        var ops=RegistryOps.create(JsonOps.INSTANCE,regs);try(var files=Files.list(Path.of("src/media/resources/data/netlabmedia/recipe"))){for(var file:files.toList()){var data=JsonParser.parseString(Files.readString(file)).getAsJsonObject();var recipe=Recipe.CODEC.parse(ops,data).getOrThrow();var input=RecipeCoverageRuntimeCheck.input(data);check(recipe instanceof CraftingRecipe&&((CraftingRecipe)recipe).matches(input,null),"actual media recipe matches: "+file);check(!recipe.getResultItem(regs).isEmpty(),"registered media recipe output: "+file);}}
+        legacySpeaker(regs);
+        projector(regs);
+        switchCapture();
+        var ops=RegistryOps.create(JsonOps.INSTANCE,regs);try(var files=Files.list(Path.of("src/media/resources/data/netlabmedia/recipe"))){for(var file:files.toList()){var data=JsonParser.parseString(Files.readString(file)).getAsJsonObject();var recipe=Recipe.CODEC.parse(ops,data).getOrThrow();if(recipe instanceof CraftingRecipe crafting)check(crafting.matches(RecipeCoverageRuntimeCheck.input(data),null),"actual media recipe matches: "+file);check(!recipe.getResultItem(regs).isEmpty(),"registered media recipe output: "+file);}}
         var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),regs);var action=new MediaPackets.Action(BlockPos.ZERO,1,"login","x".repeat(8192));MediaPackets.Action.CODEC.encode(buffer,action);check(MediaPackets.Action.CODEC.decode(buffer).json().length()==8192,"bounded action codec roundtrip");buffer.release();
         for(String section:List.of("iptv","ip-telephony")){var json=JsonParser.parseString(Files.readString(Path.of("src/media/resources/assets/netlabmedia/netlab_guide/"+section+".json"))).getAsJsonObject();check(json.getAsJsonArray("articles").size()>=14,"full device-by-device guide: "+section);for(var article:json.getAsJsonArray("articles"))check(!article.getAsJsonObject().get("body").getAsString().isBlank(),"guide chapter has instructions");}
         check(PlayerPage.html("https://youtu.be/M7lc1UVf-VE",5).contains("YouTubeIframeAPIReady"),"YouTube player uses official API");var html=PlayerPage.html("https://example.org/video.webm?x=';alert(1)//",3);check(html.contains("document.createElement('video')")&&html.contains("\\u0027")&&!html.contains("x=';alert"),"media URL cannot terminate JavaScript string");
@@ -69,6 +72,148 @@ public final class MediaRuntimeCheck {
         check(PortableModules.DEFINITIONS.get("telephony").code().equals("CISCO-POCKET-SIP"),"Mobile discovers optional phone hardware through base API");
         MediaVoiceRuntimeCheck.run();
         System.out.println(checks+" Media registry/card/recipe/model/payload checks passed; no game, server, world or microphone launched.");
+    }
+
+    private static void legacySpeaker(HolderLookup.Provider registries){
+        var block=dev.netlab.sputnik.Sputnik.DEVICES.get(dev.netlab.sputnik.core.SputnikHardware.SPEAKER).get();
+        var old=new Device(dev.netlab.sputnik.core.SputnikHardware.SPEAKER);
+        dev.netlab.sputnik.core.SputnikHardware.initialize(old);
+        old.kind="media_speaker";old.hostname="MediaSpeaker";Hardware.ensure(old).profile="Media Speaker";
+        var media=MediaState.initial(old);media.owner=UUID.randomUUID().toString();media.enabled=false;media.volume=.36;media.save(old);
+        var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putString("id","netlabmedia:media_device");
+        StoredJson.put(tag,"device",MediaState.JSON.toJson(old));
+        var link=new DeviceEntity.Peer(new BlockPos(7,2,1).asLong(),1,0x234567,"speaker cable","audio");
+        var links=new net.minecraft.nbt.ListTag();links.add(DeviceEntity.saveCablePeer(0,link));tag.put("links",links);
+        var powers=new net.minecraft.nbt.ListTag();powers.add(PowerSystem.savePeer(PowerGeometry.BOARD_IN,
+                new PowerSystem.Peer(new BlockPos(1,2,7).asLong(),320,old.identity,"supply",false,List.of())));tag.put("powerLinks",powers);
+        check(dev.netlab.sputnik.SpeakerMigration.blockEntity(tag),"saved Media speaker is migrated before block entity creation");
+        var migrated=net.minecraft.world.level.block.entity.BlockEntity.loadStatic(BlockPos.ZERO,block.defaultBlockState(),tag,registries);
+        check(migrated instanceof dev.netlab.sputnik.SputnikEntity,"vanilla loads the new Sputnik block entity on the aliased block");
+        var host=(DeviceEntity)migrated;var settings=dev.netlab.sputnik.SputnikState.get(host.device);
+        check(host.device.identity.equals(old.identity)&&host.device.portName(0).equals("AudioIn")&&host.links.get(0).equals(link)
+                &&host.powerLinks.get(PowerGeometry.BOARD_IN).localId().equals(old.identity),"media migration preserves identity, ports, audio and FE cables");
+        check(settings.owner.equals(media.owner)&&settings.volume==.36&&!settings.enabled,"owner, enabled state and volume transfer");
+        check(!dev.netlab.sputnik.SpeakerMigration.blockEntity(tag),"speaker migration is idempotent");
+        check(BuiltInRegistries.BLOCK.get(ResourceLocation.parse("netlabmedia:speaker"))==block,"old block name resolves to the only speaker block");
+        var data=(net.minecraft.nbt.CompoundTag)MemoryCards.deviceItem(block,old).save(registries);data.putString("id","netlabmedia:speaker");
+        var carried=ItemStack.parse(registries,data).orElseThrow();
+        check(carried.is(block.asItem())&&dev.netlab.sputnik.SputnikState.get(RackDevices.restore(carried,dev.netlab.sputnik.core.SputnikHardware.SPEAKER)).volume==.36,
+                "old item ID and saved settings resolve after inventory loading and placement");
+    }
+
+    private static void projector(RegistryAccess registries)throws Exception{
+        Path world=Files.createTempDirectory("netlab-projector-check-");
+        try{
+            Path folder=ProjectorImages.directory(world);Files.createDirectories(folder);
+            var example=new java.awt.image.BufferedImage(24,12,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            String digest="";
+            for(String format:List.of("png","jpeg")){
+                String name="Пример."+format;
+                javax.imageio.ImageIO.write(example,format,folder.resolve(name).toFile());
+                digest=ProjectorImages.store(world,name);
+                byte[] data=ProjectorImages.read(world,digest);
+                check(ProjectorImages.decode(data).getWidth()==24&&ProjectorImages.digest(data).equals(digest),"projector imports and caches "+format);
+            }
+            for(String invalid:List.of("../Пример.jpeg","file:///etc/photo.png","http://127.0.0.1/photo.jpg")){
+                try{ProjectorImages.store(world,invalid);throw new AssertionError("unsafe projector source accepted");}
+                catch(IllegalArgumentException expected){check(true,"projector rejects local traversal and loopback requests");}
+            }
+            var block=NetLab.PROJECTOR.get();var state=block.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,Direction.EAST);
+            var original=new ProjectorEntity(BlockPos.ZERO,state);
+            var laptop=new Device("pc");Hardware.initializeHost(laptop,true);
+            int console=laptop.ports.indexOf(laptop.ports.stream().filter(p->p.console).findFirst().orElseThrow());
+            check(Hardware.addLaptopHdmi(laptop)&&!Hardware.addLaptopHdmi(laptop)&&laptop.ports.get(console).console,"HDMI migration leaves previous port indices intact");
+            int output=laptop.findInterface("HDMIOut",false);
+            check(CableKind.compatible("hdmi",laptop,output,original.device,0)&&!CableKind.compatible("hdmi",laptop,output,laptop,output),
+                    "HDMI connects a laptop output to a projector input and rejects two outputs");
+            var jack=CableGeometry.worldPort(original,0);
+            var source=jack.add(-2,0,0);
+            var aimed=state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,BlockPos.ZERO).clip(source,jack.add(2,0,0),BlockPos.ZERO);
+            check(aimed!=null&&CableGeometry.clickedPort(original,aimed,source)==0,"HDMI socket clicks on the rear of the projector");
+            original.links.put(0,new DeviceEntity.Peer(44L,output,0,"","hdmi"));
+            var apply=ProjectorEntity.class.getDeclaredMethod("apply",String.class,String.class,ProjectorEntity.Size.class);apply.setAccessible(true);
+            var size=new ProjectorEntity.Size(10,8,4.5f);
+            apply.invoke(original,"https://example.org/illustration.jpeg?key=fixture",digest,size);
+            var saved=original.saveWithFullMetadata(registries);
+            var copy=(ProjectorEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(BlockPos.ZERO,state,saved,registries);
+            check(copy.image().equals(digest)&&copy.size().equals(size),"projector dimensions and cached image survive save/loading");
+            check(copy.links.get(0).equals(original.links.get(0)),"projector HDMI link survives saving");
+            for(var facing:Direction.Plane.HORIZONTAL){
+                var oriented=new ProjectorEntity(BlockPos.ZERO,state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,facing));
+                for(float distance:new float[]{.5f,3f,3.25f,48f}){
+                    apply.invoke(oriented,"Пример.jpeg",digest,new ProjectorEntity.Size(distance,6,3));
+                    var center=oriented.localProjectionCenter();
+                    double fromFront=switch(facing){
+                        case NORTH -> -center.z;
+                        case SOUTH -> center.z-1;
+                        case WEST -> -center.x;
+                        case EAST -> center.x-1;
+                        default -> throw new AssertionError(facing);
+                    };
+                    check(fromFront==distance,"projector distance starts on the front grid face: "+facing+" / "+distance);
+                }
+            }
+            check(!original.getUpdateTag(registries).contains("source"),"chunk synchronization excludes the source URL and its query");
+            var codec=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),registries);
+            byte[] maximum=new byte[ProjectorImages.MAX_BYTES];
+            ProjectorPackets.Image.CODEC.encode(codec,new ProjectorPackets.Image(BlockPos.ZERO,digest,maximum));
+            check(codec.readableBytes()<1024*1024&&ProjectorPackets.Image.CODEC.decode(codec).data().length==maximum.length,"image payload remains within the client custom-payload limit");
+            codec.release();
+            byte[] bgra=new byte[1280*720*4];
+            for(int i=0;i<bgra.length;i+=4)bgra[i+2]=(byte)255;
+            byte[] jpeg=ProjectionFrame.encode(bgra,1280,720);
+            var frame=ProjectionFrame.decode(jpeg);
+            check(ProjectionFrame.valid(jpeg)&&frame.getWidth()==640&&frame.getHeight()==360
+                    &&(frame.getRGB(0,0)>>16&255)>240,"CEF BGRA becomes a capped JPEG with the correct color");
+            var tooWide=new java.awt.image.BufferedImage(641,1,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var oversized=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(tooWide,"JPEG",oversized);
+            check(!ProjectionFrame.valid(oversized.toByteArray())&&!ProjectionFrame.valid(new byte[]{1,2,3}),
+                    "relay rejects oversized dimensions and malformed frame data");
+            var hdmiCodec=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),registries);
+            ProjectorHdmi.View.CODEC.encode(hdmiCodec,new ProjectorHdmi.View(BlockPos.ZERO,jpeg));
+            check(Arrays.equals(ProjectorHdmi.View.CODEC.decode(hdmiCodec).pixels(),jpeg),"HDMI viewer payload preserves the actual captured pixels");
+            hdmiCodec.release();
+        }finally{
+            try(var paths=Files.walk(world)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
+        }
+    }
+
+    private static void switchCapture()throws Exception{
+        var net=new Network();var a=new Device("pc");var b=new Device("pc");var sw=new Device("switch");
+        var hw=Hardware.ensure(sw);hw.powered=false;
+        Hardware.install(sw,"capture0",Hardware.PACKET_ANALYZER);hw.powered=true;
+        check(PacketInspector.installed(sw)&&sw.ports.size()==5,"packet analyzer uses an internal slot and creates no phantom Ethernet port");
+        a.ports.getFirst().ip="192.168.50.10";b.ports.getFirst().ip="192.168.50.20";
+        net.devices.put(1L,a);net.devices.put(2L,sw);net.devices.put(3L,b);
+        net.wires.add(new Network.Wire(new Network.Endpoint(1,0),new Network.Endpoint(2,0),4,"copper"));
+        net.wires.add(new Network.Wire(new Network.Endpoint(2,1),new Network.Endpoint(3,0),4,"copper"));
+        byte[] bytes="NetLab fixture payload".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        check(net.transmit(1,b.ports.getFirst().ip,"udp",9000,bytes).result().success(),"the monitored switch forwards the datagram");
+        var hops=net.traffic.stream().filter(h->h.protocol().equals("UDP")&&(h.from().device()==2||h.to().device()==2)).toList();
+        check(hops.size()==2,"the switch receives and transmits the same PDU");
+        for(var hop:hops){
+            var evidence=net.wirePayloads.get(hop);var headers=evidence.headers();
+            check(Arrays.equals(evidence.bytes(),bytes)&&headers.sourceIp().equals(a.ports.getFirst().ip)
+                    &&headers.destinationIp().equals(b.ports.getFirst().ip)&&headers.destinationPort()==9000,"PDU retains source/destination fields and application content");
+        }
+        check(net.traffic.stream().filter(h->h.protocol().equals("ARP")).allMatch(h->net.wirePayloads.get(h).bytes().length==0),"ARP never inherits the application packet payload");
+        var bufferType=Class.forName("dev.netlab.PacketInspector$Buffer");
+        var constructor=bufferType.getDeclaredConstructor();constructor.setAccessible(true);
+        var buffer=constructor.newInstance();
+        var add=bufferType.getDeclaredMethod("add",PacketInspector.Frame.class,byte[].class);add.setAccessible(true);
+        var read=bufferType.getDeclaredMethod("payload",long.class,int.class);read.setAccessible(true);
+        byte[] data="A".repeat(PacketInspector.BYTES_PER_PAGE).concat("BC").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var plain=new PacketInspector.Frame(1,0,"RX","Gi0/0","PC","UDP",1,false,data.length,null,false,data.length);
+        var encrypted=new PacketInspector.Frame(2,0,"TX","Gi0/1","VPN","ESP",1,false,data.length,null,true,data.length);
+        add.invoke(buffer,plain,data);
+        add.invoke(buffer,encrypted,data);
+        var tail=(PacketInspector.Payload)read.invoke(buffer,1L,1);
+        check(tail.available()&&tail.text().equals("BC")&&tail.hex().equals("42 43"),"a large packet exposes its final bytes on the next page");
+        var cipher=(PacketInspector.Payload)read.invoke(buffer,2L,1);
+        check(cipher.available()&&cipher.text().isEmpty()&&cipher.hex().equals("42 43"),"VPN packets expose only ciphertext in hex");
+        for(int i=0;i<PacketInspector.CAPACITY;i++)add.invoke(buffer,encrypted,data);
+        check(!((PacketInspector.Payload)read.invoke(buffer,1L,0)).available(),"the journal evicts the oldest captured data at capacity");
     }
 
     private static void televisionRemote(HolderLookup.Provider registries) throws Exception {

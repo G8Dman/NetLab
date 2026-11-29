@@ -27,7 +27,10 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup('mezz.jei') }
+    }
 }
 
 base {
@@ -157,12 +160,13 @@ configurations {
 }
 
 dependencies {
-    // Example optional mod dependency with JEI
-    // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
-    // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
-    // compileOnly "mezz.jei:jei-${mc_version}-neoforge-api:${jei_version}"
-    // We add the full version to localRuntime, not runtimeOnly, so that we do not publish a dependency on it
-    // localRuntime "mezz.jei:jei-${mc_version}-neoforge:${jei_version}"
+    // JEI is optional at runtime. Use a local JEI jar for offline builds.
+    def localJei = providers.gradleProperty('jeiJar').orElse(providers.environmentVariable('NETLAB_JEI_JAR'))
+    if (localJei.isPresent()) {
+        compileOnly files(localJei.get())
+    } else {
+        compileOnly 'mezz.jei:jei-1.21.1-common-api:19.70.0.469'
+    }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
@@ -245,50 +249,32 @@ tasks.register('coreTest', JavaExec) {
 }
 tasks.named('check') { dependsOn coreTest }
 
-tasks.register('automationJar', Jar) {
-    dependsOn automationClasses
-    archiveBaseName = 'netlab-automation'
-    archiveVersion = '0.7.4-alpha'
-    from sourceSets.automation.output
+// Keep the source sets for development checks and ship their outputs in one JAR.
+def bundledAddons = ['automation', 'mobile', 'sputnik', 'media', 'academy']
+def addonMetadata = bundledAddons.collect { addon ->
+    providers.fileContents(layout.projectDirectory.file("src/${addon}/resources/META-INF/neoforge.mods.toml")).asText.get()
 }
-tasks.named('assemble') { dependsOn automationJar }
-sourceSets.coreChecks.compileClasspath += sourceSets.automation.output
-sourceSets.coreChecks.runtimeClasspath += sourceSets.automation.output
-sourceSets.coreChecks.compileClasspath += sourceSets.mobile.output
-sourceSets.coreChecks.runtimeClasspath += sourceSets.mobile.output
-tasks.register('mobileJar', Jar) {
-    dependsOn mobileClasses
-    archiveBaseName = 'netlab-mobile'
-    archiveVersion = '0.4.2-alpha'
-    from sourceSets.mobile.output
-}
-tasks.named('assemble') { dependsOn mobileJar }
+def bundledMetadata = addonMetadata.collect { metadata ->
+    metadata.substring(metadata.indexOf('[[mods]]'))
+}.join('\n')
 
-sourceSets.coreChecks.compileClasspath += sourceSets.sputnik.output
-sourceSets.coreChecks.runtimeClasspath += sourceSets.sputnik.output
-tasks.register('sputnikJar', Jar) {
-    dependsOn sputnikClasses
-    archiveBaseName = 'netlab-sputnik'
-    archiveVersion = '0.3.2-alpha'
-    from sourceSets.sputnik.output
+tasks.named('jar', Jar) {
+    manifest.attributes('NetLab-Distribution': 'unified-v1', 'NetLab-Version': mod_version,
+                        'NetLab-Minecraft': minecraft_version)
+    inputs.property('bundledMetadata', bundledMetadata)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        filter { String line -> line == '# NETLAB_BUNDLED_ADDONS' ? bundledMetadata : line }
+    }
+    bundledAddons.each { addon ->
+        from(sourceSets.named(addon).get().output) {
+            exclude 'META-INF/neoforge.mods.toml'
+            if (addon == 'academy') exclude 'data/netlabacademy/advancement/*/root.json'
+        }
+    }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
 }
-tasks.named('assemble') { dependsOn sputnikJar }
-sourceSets.coreChecks.compileClasspath += sourceSets.media.output
-sourceSets.coreChecks.runtimeClasspath += sourceSets.media.output
-tasks.register('mediaJar', Jar) {
-    dependsOn mediaClasses
-    archiveBaseName = 'netlab-media'
-    archiveVersion = '0.2.5-alpha'
-    from sourceSets.media.output
+
+bundledAddons.each { addon ->
+    sourceSets.coreChecks.compileClasspath += sourceSets.named(addon).get().output
+    sourceSets.coreChecks.runtimeClasspath += sourceSets.named(addon).get().output
 }
-tasks.named('assemble') { dependsOn mediaJar }
-sourceSets.coreChecks.compileClasspath += sourceSets.academy.output
-sourceSets.coreChecks.runtimeClasspath += sourceSets.academy.output
-tasks.register('academyJar', Jar) {
-    dependsOn academyClasses
-    archiveBaseName = 'netlab-academy'
-    archiveVersion = '0.1.1-alpha'
-    // Old Copy-task outputs must never resurrect the retired category tabs.
-    from(sourceSets.academy.output) { exclude 'data/netlabacademy/advancement/*/root.json' }
-}
-tasks.named('assemble') { dependsOn academyJar }

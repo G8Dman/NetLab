@@ -17,7 +17,7 @@ import java.util.*;
 /** One interaction and preview implementation for every physical cable. */
 public abstract class RoutedCableItem extends Item {
     protected record Connection(boolean success,String message){}
-    private record Pending(ResourceKey<Level> level,BlockPos pos,int port,String identity,List<WallCablePath.Point> anchors,long touched,int axis){}
+    private record Pending(ResourceKey<Level> level,BlockPos pos,int port,String identity,List<WallCablePath.Point> anchors,long touched,int axis,boolean assisted){}
     private final Map<UUID,Pending> pending=new HashMap<>();
     protected RoutedCableItem(Properties properties){super(properties.stacksTo(64));}
     protected abstract int pick(DeviceEntity host,BlockHitResult hit,Player player);
@@ -26,6 +26,13 @@ public abstract class RoutedCableItem extends Item {
     protected abstract void disconnect(DeviceEntity host,int port,Player player);
     protected abstract List<WallCablePath.Point> path(DeviceEntity a,int ap,DeviceEntity b,int bp,List<WallCablePath.Point> anchors);
     protected abstract Connection connect(DeviceEntity a,int ap,DeviceEntity b,int bp,List<WallCablePath.Point> anchors);
+    protected boolean assisted(DeviceEntity host,BlockHitResult hit){return false;}
+    protected Connection connect(DeviceEntity a,int ap,DeviceEntity b,int bp,List<WallCablePath.Point> anchors,boolean assisted){
+        return connect(a,ap,b,bp,anchors);
+    }
+    protected List<WallCablePath.Point> aimedPath(ServerPlayer player,DeviceEntity start,int port,List<WallCablePath.Point> anchors,boolean assisted){
+        return null;
+    }
     protected abstract String portHint();
     protected abstract int color();
     public final void clear(){pending.clear();}
@@ -44,9 +51,11 @@ public abstract class RoutedCableItem extends Item {
             var level=player.serverLevel();if(!level.hasChunkAt(first.pos))continue;
             var h=source(level,first);if(h==null){iterator.remove();continue;}
             if(player.getMainHandItem().getItem()!=this&&player.getOffhandItem().getItem()!=this)continue;
-            var path=path(h,first.port,h,first.port,first.anchors);
-            for(int i=1;i<path.size()-2;i++){
-                var a=path.get(i-1);var b=path.get(i);int steps=Math.max(1,(int)Math.ceil(a.distance(b)/.5));
+            var aimed=aimedPath(player,h,first.port,first.anchors,first.assisted);
+            var route=aimed==null?path(h,first.port,h,first.port,first.anchors):aimed;
+            int stop=aimed==null?route.size()-2:route.size();
+            for(int i=1;i<stop;i++){
+                var a=route.get(i-1);var b=route.get(i);int steps=Math.max(1,(int)Math.ceil(a.distance(b)/.5));
                 for(int step=0;step<=steps;step++){double t=step/(double)steps;
                     level.sendParticles(player,dust,true,a.x()+(b.x()-a.x())*t,a.y()+(b.y()-a.y())*t,a.z()+(b.z()-a.z())*t,1,0,0,0,0);
                 }
@@ -86,17 +95,17 @@ public abstract class RoutedCableItem extends Item {
             if(anchors.size()>=WallCablePath.MAX_ANCHORS){message(player,"Максимум 32 крепления с учётом углов. Заверши маршрут или отмени Shift+ПКМ.");return InteractionResult.CONSUME;}
             anchors.add(next);var path=path(start,first.port,start,first.port,anchors);
             if(!WallCablePath.valid(path.subList(0,path.size()-2),NetLab.MAX_LENGTH.get())){message(player,"Маршрут превышает максимальную длину кабеля.");return InteractionResult.CONSUME;}
-            pending.put(player.getUUID(),new Pending(first.level,first.pos,first.port,first.identity,List.copyOf(anchors),now,axis));
+            pending.put(player.getUUID(),new Pending(first.level,first.pos,first.port,first.identity,List.copyOf(anchors),now,axis,first.assisted));
             message(player,"Крепление "+anchors.size()+" / 32. Продолжи по стене или нажми конечный порт. Shift+ПКМ — отмена.");return InteractionResult.CONSUME;
         }
         if(first==null){
             if(occupied(h,port)){message(player,"Разъём занят. Shift+ПКМ кабелем — отключить.");return InteractionResult.CONSUME;}
-            pending.put(player.getUUID(),new Pending(level.dimension(),h.getBlockPos(),port,identity(h,port),List.of(),now,-1));
+            pending.put(player.getUUID(),new Pending(level.dimension(),h.getBlockPos(),port,identity(h,port),List.of(),now,-1,assisted(h,hit)));
             message(player,"Выбран порт. ПКМ по стенам — крепления; ПКМ по другому порту — подключение. Shift+ПКМ — отмена.");return InteractionResult.CONSUME;
         }
         var start=source(level,first);
         if(start==null){clear(player.getUUID());message(player,"Начальный разъём выгружен, заменён или занят. Начни маршрут заново.");return InteractionResult.CONSUME;}
-        var result=connect(start,first.port,h,port,first.anchors);if(result.success){CableInventory.install(start,first.port,h,port,context.getItemInHand(),player.isCreative());if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!player.isCreative(),"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);clear(player.getUUID());}message(player,result.message);
+        var result=connect(start,first.port,h,port,first.anchors,first.assisted||assisted(h,hit));if(result.success){CableInventory.install(start,first.port,h,port,context.getItemInHand(),player.isCreative());if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!player.isCreative(),"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);clear(player.getUUID());}message(player,result.message);
         return InteractionResult.CONSUME;
     }
     @Override public final InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){

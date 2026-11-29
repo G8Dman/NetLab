@@ -27,7 +27,7 @@ public final class ConsoleExtensions {
         return target.cli().complete(target.device(),prefix);
     }
     public static void flush(ConsoleAccess.Target target){
-        int slot=target.id()==target.entity().slotId(1)?1:0;
+        int slot=target.bay();
         if(target.entity().isRemoved()||target.entity().portDevice(slot*128)!=target.device())return;
         var handler=HANDLERS.get(target.device().kind);if(handler!=null)handler.flush(target);
         MemoryCards.sync(target.device());target.entity().changed();

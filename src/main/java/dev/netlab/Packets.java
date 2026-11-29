@@ -86,7 +86,9 @@ public final class Packets {
     }
   }
   public static void register(RegisterPayloadHandlersEvent e) {
-    var r = e.registrar("11");
+    var r = e.registrar("17");
+    InspectorPackets.register(r);
+    ProjectorPackets.register(r);
     r.playToServer(WifiRequest.TYPE,WifiRequest.CODEC,(msg,ctx)->WirelessMenu.handle((ServerPlayer)ctx.player(),msg));
     r.playToClient(WifiData.TYPE,WifiData.CODEC,(msg,ctx)->dev.netlab.client.Client.wifi(msg));
     r.playToServer(PanelRequest.TYPE,PanelRequest.CODEC,(msg,ctx)->FrontPanel.handle((ServerPlayer)ctx.player(),msg));
@@ -109,7 +111,7 @@ public final class Packets {
           var connection=ConsoleAccess.target(device,player.getUUID(),false);
           if(connection==null)return;
           var completion=dev.netlab.api.ConsoleExtensions.complete(connection,msg.prefix);
-          if(!completion.value().equals(msg.prefix))dev.netlab.api.LearningEvents.emit(player,"console.tab",connection.entity(),connection.id()==connection.entity().slotId(1)?1:0,"value",completion.value());
+          if(!completion.value().equals(msg.prefix))dev.netlab.api.LearningEvents.emit(player,"console.tab",connection.entity(),connection.bay(),"value",completion.value());
           PacketDistributor.sendToPlayer(player,new Completed(msg.pos,msg.prefix,completion.value(),String.join("\n",completion.choices())));return;
         }
         var completion = device.session(player.getUUID()).complete(device.selectedDevice(player.getUUID()), msg.prefix);

@@ -13,6 +13,14 @@ public final class PowerAndPortableTest {
         check(!budget.supply("rack-a",-1)&&budget.energy==743,"negative load cannot charge a cabinet");
         var standby=new PowerModel.Budget(1);check(standby.supply("rack",0)&&standby.energy==1,"manually disabled board senses feed but consumes no active power");
         check(!new PowerModel.Budget(0).supply("rack",0),"empty feed is not indicated as energized");
+        var external=new PowerModel.Budget(400);
+        check(external.supply("rack",200),"ordinary devices draw from the shared rack quota");
+        check(external.transfer("rack",offered->offered==56?13:0)==13&&external.energy==187,"transit debits only accepted FE under the same rack limit");
+        check(external.transfer("rack",offered->0)==0&&external.energy==187,"no neighbor demand consumes no energy");
+        check(external.transfer("rack",offered->offered)==43&&external.transfer("rack",offered->{throw new AssertionError("empty output budget");})==0,
+                "exhausted rack stops forwarding immediately");
+        var nearlyEmpty=new PowerModel.Budget(7);
+        check(nearlyEmpty.transfer("cabinet-port",offered->offered)==7&&nearlyEmpty.energy==0,"a direct cabinet feed cannot supply more FE than it holds");
         var router=new Device("router");var h=Hardware.ensure(router);h.energyRequired=true;
         check(!Hardware.powered(router)&&Hardware.powerProblem(router).contains("FE"),"FE requirement prevents boot without feed");
         h.energySupplied=true;check(Hardware.powered(router),"board boots with delivered energy");h.powered=false;check(!Hardware.powered(router),"manual Power off remains effective with feed");

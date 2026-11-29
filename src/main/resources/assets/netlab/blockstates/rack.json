@@ -1,17 +1,62 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,rack_part=0": {
       "model": "netlab:block/rack"
     },
-    "facing=east": {
+    "facing=north,rack_part=1": {
+      "model": "netlab:block/rack_lower"
+    },
+    "facing=north,rack_part=2": {
+      "model": "netlab:block/rack_upper"
+    },
+    "facing=north,rack_part=3": {
+      "model": "netlab:block/rack"
+    },
+    "facing=east,rack_part=0": {
       "model": "netlab:block/rack",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,rack_part=1": {
+      "model": "netlab:block/rack_lower",
+      "y": 90
+    },
+    "facing=east,rack_part=2": {
+      "model": "netlab:block/rack_upper",
+      "y": 90
+    },
+    "facing=east,rack_part=3": {
+      "model": "netlab:block/rack",
+      "y": 90
+    },
+    "facing=south,rack_part=0": {
       "model": "netlab:block/rack",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,rack_part=1": {
+      "model": "netlab:block/rack_lower",
+      "y": 180
+    },
+    "facing=south,rack_part=2": {
+      "model": "netlab:block/rack_upper",
+      "y": 180
+    },
+    "facing=south,rack_part=3": {
+      "model": "netlab:block/rack",
+      "y": 180
+    },
+    "facing=west,rack_part=0": {
+      "model": "netlab:block/rack",
+      "y": 270
+    },
+    "facing=west,rack_part=1": {
+      "model": "netlab:block/rack_lower",
+      "y": 270
+    },
+    "facing=west,rack_part=2": {
+      "model": "netlab:block/rack_upper",
+      "y": 270
+    },
+    "facing=west,rack_part=3": {
       "model": "netlab:block/rack",
       "y": 270
     }

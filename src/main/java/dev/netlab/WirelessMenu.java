@@ -11,7 +11,7 @@ public final class WirelessMenu {
     public record State(boolean ap,boolean adapter,boolean powered,boolean enabled,String ssid,String security,int channel,int range,boolean isolated,
         String connection,String address,List<Wireless.Candidate> networks,String status){}
     public static void send(ServerPlayer player,DeviceEntity entity,int bay,String status,boolean open){
-        var d=bay==0?entity.device:entity.upperDevice;if(d==null)return;var w=Wireless.state(d);var n=entity.network();
+        var d=entity.bayDevice(bay);if(d==null)return;var w=Wireless.state(d);var n=entity.network();
         int radio=Wireless.radio(d);boolean ap=Wireless.accessPoint(d);var connected=n.devices.get(w.associated);
         String connection=connected!=null?Wireless.state(connected).ssid:"не подключено";
         var networks=d.kind.equals("pc")?Wireless.scan(n,WirelessWorld.positions(player.serverLevel()),entity.slotId(bay)):List.<Wireless.Candidate>of();
@@ -22,8 +22,8 @@ public final class WirelessMenu {
     }
     public static void handle(ServerPlayer player,Packets.WifiRequest req){
         var level=player.serverLevel();var pos=req.pos();
-        if(req.bay()<0||req.bay()>1||player.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)>64||!level.hasChunkAt(pos)||!(level.getBlockEntity(pos) instanceof DeviceEntity e))return;
-        var d=req.bay()==0?e.device:e.upperDevice;if(d==null||!d.kind.equals("pc")&&!Wireless.accessPoint(d))return;
+        if(req.bay()<0||req.bay()>=dev.netlab.core.RackLayout.BAY_COUNT||player.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)>64||!level.hasChunkAt(pos)||!(level.getBlockEntity(pos) instanceof DeviceEntity e))return;
+        var d=e.bayDevice(req.bay());if(d==null||!d.kind.equals("pc")&&!Wireless.accessPoint(d))return;
         String status="";
         try{
             boolean ap=Wireless.accessPoint(d);var w=Wireless.state(d);

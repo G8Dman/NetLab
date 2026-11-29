@@ -16,6 +16,7 @@ public final class Hardware implements Serializable {
     public record Module(String id,String format,String medium,int ports,int mbps,boolean switching,int wicSlots) {}
     public static final Map<String,Module> CATALOG=Collections.synchronizedMap(new LinkedHashMap<>());
     public static final List<String> BUILTIN_MODULES;
+    public static final String PACKET_ANALYZER="NL-PACKET-ANALYZER";
     public static final Set<String> CREATIVE_ONLY=java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String,Map<String,String>> EXTRA_SLOTS=Collections.synchronizedMap(new LinkedHashMap<>());
     public static final Map<String,String> HOST_SLOTS=Collections.synchronizedMap(new LinkedHashMap<>());
@@ -42,6 +43,7 @@ public final class Hardware implements Serializable {
         add("WPC300N","PCMCIA","wireless",1,300,false,0);add("WMP300N","PCI","wireless",1,300,false,0);
         add("USB-RS232","USB","console",1,0,false,0);
         add("CISCO-AUTOMATION","APP","application",0,0,false,0);
+        add(PACKET_ANALYZER,"CAPTURE","application",0,0,false,0);
         BUILTIN_MODULES=List.copyOf(CATALOG.keySet());
     }
     private static void add(String id,String format,String medium,int ports,int speed,boolean sw,int children){CATALOG.put(id,new Module(id,format,medium,ports,speed,sw,children));}
@@ -58,6 +60,13 @@ public final class Hardware implements Serializable {
     public static void initializeHost(Device d,boolean laptop){
         var h=ensure(d);h.profile=laptop?"Laptop-PT":"PC-PT";h.hostConsoleVersion=1;
         if(laptop)for(var p:d.ports)if(p.console){p.hidden=true;p.up=false;p.hardwareSlot="usb0";p.medium="console";}
+    }
+    public static boolean addLaptopHdmi(Device laptop){
+        if(laptop.findInterface("HDMIOut",false)>=0)return false;
+        var hdmi=new Device.Port(true);
+        hdmi.name="HDMIOut";hdmi.medium="hdmi";
+        laptop.ports.add(hdmi);
+        return true;
     }
     /** Older placed laptops retain their built-in RS232 as an already installed adapter. */
     public static boolean migrateHostConsole(Device d){
@@ -82,6 +91,7 @@ public final class Hardware implements Serializable {
             default->{}
         }
         if(d.kind.equals("pc"))out.put("app0","APP");
+        if(d.kind.equals("switch"))out.put("capture0","CAPTURE");
         if(d.kind.equals("pc"))out.putAll(HOST_SLOTS);out.putAll(EXTRA_SLOTS.getOrDefault(h.profile,Map.of()));
         for(var entry:new ArrayList<>(h.modules.entrySet())){var m=CATALOG.get(entry.getValue());if(m==null)continue;
             for(int i=0;i<m.wicSlots;i++)out.put(entry.getKey()+"/wic"+i,"WIC");if(m.medium.equals("sfp"))out.put(entry.getKey()+"/sfp0","SFP");}

@@ -34,18 +34,18 @@ public final class CableRenderer implements BlockEntityRenderer<DeviceEntity> {
                 net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(supplyModel,net.minecraft.world.item.ItemDisplayContext.NONE,light,overlay,stack,buffers,d.getLevel(),0);
                 stack.popPose();
             }
-            for(int slot=0;slot<2;slot++){
-                var target=slot==0?d.device:d.upperDevice;
+            for(int slot: RackLayout.BOTTOM_TO_TOP){
+                var target=d.bayDevice(slot);
                 if(target==null||target.kind.equals("rack"))continue;
-                stack.pushPose();stack.translate(.06,slot==0?.12:.62,.02);stack.scale(.88f,1,.9f);
+                stack.pushPose();stack.translate(.06,RackLayout.baseY(slot),.02);stack.scale(.88f,1,.9f);
                 net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
                     java.util.Objects.requireNonNullElse(dev.netlab.api.RackDevices.block(target.kind),NetLab.SWITCH.get()).defaultBlockState(),stack,buffers,light,overlay);
                 stack.popPose();
             }
         }
-        ports(d,0,stack,buffers,light);
-        if(((DeviceBlock)d.getBlockState().getBlock()).rack)ports(d,1,stack,buffers,light);
+        for(int bay=0;bay<d.bayCount();bay++)ports(d,bay,stack,buffers,light);
         power(d,stack,buffers,light);
+        frontPower(d,stack,buffers);
         stack.popPose();
         powerCables(d,stack,buffers,light);
         d.links.forEach((p,peer)->{
@@ -108,12 +108,12 @@ public final class CableRenderer implements BlockEntityRenderer<DeviceEntity> {
         mc.getItemRenderer().renderStatic(item,net.minecraft.world.item.ItemDisplayContext.FIXED,0xf000f0,OverlayTexture.NO_OVERLAY,stack,buffers,host.getLevel(),0);stack.popPose();
     }
     private void ports(DeviceEntity entity,int bay,PoseStack stack,MultiBufferSource buffers,int light){
-        Device device=bay==0?entity.device:entity.upperDevice;if(!PortLayout.supported(device))return;
+        Device device=entity.bayDevice(bay);if(!PortLayout.supported(device))return;
         Level level=entity.getLevel();long tick=level.getGameTime();var cache=NETWORKS.get(level);
         if(cache==null||tick-cache.tick()>=5||tick<cache.tick()){cache=new CachedNetwork(tick,entity.network());NETWORKS.put(level,cache);}
         boolean rack=((DeviceBlock)entity.getBlockState().getBlock()).rack;var consumer=buffers.getBuffer(RenderType.entitySolid(TEXTURE));
         var profile=PortLayout.profile(device);
-        if(profile!=null&&!profile.title().isBlank()){double tx=rack?.5:.5,ty=profile.titleY()+(rack?(bay==0?.12:.62):0),tz=rack?.02+profile.face()*.9:profile.face();frontLabel(stack,buffers,profile.title(),tx,ty,tz-.004,.0035f,0xd4e9ed);consumer=buffers.getBuffer(RenderType.entitySolid(TEXTURE));}
+        if(profile!=null&&!profile.title().isBlank()){double tx=rack?.5:.5,ty=profile.titleY()+(rack?RackLayout.baseY(bay):0),tz=rack?.02+profile.face()*.9:profile.face();frontLabel(stack,buffers,profile.title(),tx,ty,tz-.004,.0035f,0xd4e9ed);consumer=buffers.getBuffer(RenderType.entitySolid(TEXTURE));}
         var activity=ACTIVITY.computeIfAbsent(entity,e->new HashMap<>());long now=System.nanoTime();
         pushSocketPanel(stack,DeviceBlock.socketMount(entity.getBlockState(),false,rack));
         for(var jack:PortLayout.jacks(device,rack,bay)){
@@ -178,13 +178,13 @@ public final class CableRenderer implements BlockEntityRenderer<DeviceEntity> {
         var sockets=PowerGeometry.jacks(host);
         pushSocketPanel(stack,DeviceBlock.socketMount(host.getBlockState(),true,rack));
         for(var j:sockets){back(v,stack.last(),j.x(),j.y(),j.z(),j.size(),j.size(),0xed9b35,light);back(v,stack.last(),j.x(),j.y(),j.z()+.001,j.size()*.64,j.size()*.64,0x101115,light);}
-        for(var j:sockets)if(j.port()>=PowerGeometry.BOARD_IN){var target=j.port()==PowerGeometry.BOARD_IN?host.device:host.upperDevice;if(target!=null&&(PortLayout.profile(target)!=null||LaptopBattery.laptop(target)))rearLabel(stack,buffers,LaptopBattery.laptop(target)?"DC / FE":"FE",j.x(),j.y()+j.size()*.7,j.z()+.004,0xf000f0);}
+        for(var j:sockets)if(j.port()>=PowerGeometry.BOARD_IN){var target=host.bayDevice(j.port()-PowerGeometry.BOARD_IN);if(target!=null&&(PortLayout.profile(target)!=null||LaptopBattery.laptop(target)))rearLabel(stack,buffers,LaptopBattery.laptop(target)?"DC / FE":"FE",j.x(),j.y()+j.size()*.7,j.z()+.004,0xf000f0);}
         stack.popPose();
         v=buffers.getBuffer(RenderType.entitySolid(TEXTURE));
         if(rack&&host.rackSupply){rearLabel(stack,buffers,"IN",.11,.15,.97,light);rearLabel(stack,buffers,"OUT",.59,.15,.97,light);v=buffers.getBuffer(RenderType.entitySolid(TEXTURE));}
         if(host.device.kind.equals("energy")){rearLabel(stack,buffers,"OUT",.5,.65,1.01,light);v=buffers.getBuffer(RenderType.entitySolid(TEXTURE));}
-        for(int bay=0;bay<(rack?2:1)&&((DeviceBlock)host.getBlockState().getBlock()).hasFrontPowerIndicator();bay++){var d=bay==0?host.device:host.upperDevice;if(!PowerModel.board(d))continue;double x=d.kind.equals("endpoint")?.22:d.kind.equals("ap")?.2:.12,y=d.kind.equals("endpoint")?.38:d.kind.equals("ap")?.6:.205,z=d.kind.equals("endpoint")?.115:.10;if(rack){x=.06+x*.88;y+=(bay==0?.12:.62);z=.11;}
-            var profile=PortLayout.profile(d);if(profile!=null){x=profile.powerX();y=profile.powerY();z=profile.face();if(rack){x=.06+x*.88;y+=(bay==0?.12:.62);z=.02+z*.9;}}
+        for(int bay=0;bay<host.bayCount()&&((DeviceBlock)host.getBlockState().getBlock()).hasFrontPowerIndicator();bay++){var d=host.bayDevice(bay);if(!PowerModel.board(d))continue;double x=d.kind.equals("endpoint")?.22:d.kind.equals("ap")?.2:.12,y=d.kind.equals("endpoint")?.38:d.kind.equals("ap")?.6:.205,z=d.kind.equals("endpoint")?.115:.10;if(rack){x=.06+x*.88;y+=RackLayout.baseY(bay);z=.11;}
+            var profile=PortLayout.profile(d);if(profile!=null){x=profile.powerX();y=profile.powerY();z=profile.face();if(rack){x=.06+x*.88;y+=RackLayout.baseY(bay);z=.02+z*.9;}}
             int color=Hardware.powered(d)?0x40ec72:Hardware.ensure(d).powered?0xe14835:0xb98127;face(v,stack.last(),x,y,z-.004,.022,.022,color,0xf000f0);
             var font=net.minecraft.client.Minecraft.getInstance().font;stack.pushPose();stack.translate(x+.02,y+.006,z-.006);stack.mulPose(Axis.YP.rotationDegrees(180));stack.scale(.002f,-.002f,.002f);font.drawInBatch("PWR",-font.width("PWR"),0,0xffbcd5d1,false,stack.last().pose(),buffers,Font.DisplayMode.NORMAL,0,light);stack.popPose();v=buffers.getBuffer(RenderType.entitySolid(TEXTURE));
         }
@@ -193,9 +193,31 @@ public final class CableRenderer implements BlockEntityRenderer<DeviceEntity> {
     private void powerCables(DeviceEntity host,PoseStack stack,MultiBufferSource buffers,int light){for(var entry:host.powerLinks.entrySet()){
         var peer=entry.getValue();if(host.getBlockPos().asLong()>peer.pos()||host.getBlockPos().asLong()==peer.pos()&&entry.getKey()>peer.port())continue;
         var p=BlockPos.of(peer.pos());if(!host.getLevel().hasChunkAt(p)||!(host.getLevel().getBlockEntity(p) instanceof DeviceEntity other)||PowerGeometry.jack(host,entry.getKey())==null||PowerGeometry.jack(other,peer.port())==null||PowerSystem.peer(host,entry.getKey())!=other)continue;
-        var path=PowerGeometry.fixedRoute(host,entry.getKey(),other,peer.port(),peer.anchors());
-        drawCable(stack,buffers,path,Vec3.atLowerCornerOf(host.getBlockPos()),light,"power",0xe7a52b,peer.anchors());
+        var path=PowerGeometry.wireRoute(host,entry.getKey(),other,peer.port(),peer.anchors(),peer.assisted());
+        drawCable(stack,buffers,path,Vec3.atLowerCornerOf(host.getBlockPos()),light,"power",0xe7a52b,peer.assisted()?List.of():peer.anchors());
     }}
+    private void frontPower(DeviceEntity host,PoseStack stack,MultiBufferSource buffers){
+        var client=net.minecraft.client.Minecraft.getInstance();
+        var player=client.player;
+        if(player==null||!host.getBlockPos().closerToCenterThan(player.position(),12))return;
+        boolean holding=player.getMainHandItem().getItem() instanceof PowerCableItem||player.getOffhandItem().getItem() instanceof PowerCableItem;
+        if(!holding&&!(player.isShiftKeyDown()&&player.getMainHandItem().isEmpty()&&!host.powerLinks.isEmpty()))return;
+        int selected=-1;
+        if(client.hitResult instanceof BlockHitResult hit&&hit.getBlockPos().equals(host.getBlockPos())){
+            selected=PowerGeometry.clickedFront(host,hit,player.getEyePosition(),host.getLevel());
+        }
+        for(var jack:PowerGeometry.frontJacks(host,host.getLevel())){
+            boolean connected=host.powerLinks.containsKey(jack.port());
+            if(!holding&&!connected)continue;
+            var vertices=buffers.getBuffer(RenderType.entitySolid(TEXTURE));
+            int color=connected?0xc76848:jack.output()?0xf2ba55:0x63d9ad;
+            if(selected==jack.port())color=0xfff0b1;
+            face(vertices,stack.last(),jack.x(),jack.y(),jack.z(),jack.width(),jack.height(),color,0xf000f0);
+            face(vertices,stack.last(),jack.x(),jack.y(),jack.z()-.001,jack.width()-.010,jack.height()-.009,0x14212b,0xf000f0);
+            float size=(float)Math.min((jack.width()-.017)/client.font.width(jack.label()),jack.height()/14);
+            frontLabel(stack,buffers,jack.label(),jack.x(),jack.y()+size*4,jack.z()-.002,size,color);
+        }
+    }
     private void drawCable(PoseStack stack,MultiBufferSource buffers,List<WallCablePath.Point> path,Vec3 base,int light,String kind,int color,List<WallCablePath.Point> anchors){
         var v=buffers.getBuffer(RenderType.entitySolid(CableTextures.texture(kind)));double phase=0;
         for(int segment=1;segment<path.size();segment++){

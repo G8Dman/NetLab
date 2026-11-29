@@ -4,6 +4,6 @@
   "package": "dev.netlab.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["CarryOnPickupMixin"],
-  "client": ["DisconnectedScreenMixin"],
+  "client": ["DisconnectedScreenMixin", "CreativeInventoryMixin"],
   "injectors": {"defaultRequire": 1}
 }

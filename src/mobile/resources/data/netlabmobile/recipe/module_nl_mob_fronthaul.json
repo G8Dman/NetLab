@@ -1,30 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    "GFG",
-    "CBC",
-    "GRG"
-  ],
-  "key": {
-    "G": {
-      "item": "minecraft:gold_ingot"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:advanced_circuit_board",
+      "count": 1
     },
-    "F": {
-      "item": "netlab:module_glc_lh_smd"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 4
     },
-    "C": {
-      "item": "minecraft:copper_ingot"
+    {
+      "id": "netlab:module_glc_lh_smd",
+      "count": 1
     },
-    "B": {
-      "item": "netlab:advanced_circuit_board"
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:redstone",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabmobile:module_nl_mob_fronthaul",
-    "count": 1
+    "id": "netlabmobile:module_nl_mob_fronthaul"
   }
 }

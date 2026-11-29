@@ -1,27 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "misc",
-  "pattern": [
-    " C ",
-    "RBR",
-    " G "
-  ],
-  "key": {
-    "C": {
-      "item": "minecraft:comparator"
+  "type": "netlab:module_assembly",
+  "ingredients": [
+    {
+      "id": "netlab:basic_circuit_board",
+      "count": 1
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "id": "minecraft:comparator",
+      "count": 1
     },
-    "B": {
-      "item": "netlab:basic_circuit_board"
+    {
+      "id": "minecraft:redstone",
+      "count": 2
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 1
     }
-  },
+  ],
   "result": {
-    "id": "netlabmobile:phone_diagnostics_module",
-    "count": 1
+    "id": "netlabmobile:phone_diagnostics_module"
   }
 }

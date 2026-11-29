@@ -31,7 +31,6 @@ public final class ServerThermalTest {
         heat.temperature=Double.NaN;heat.normalize();check(heat.temperature==25,"invalid saved temperatures normalize safely");
         Hardware.ensure(pro).powered=false;Hardware.remove(pro,"buffer0");check(ServerHardware.itemLimit(pro)==64,"removing buffer immediately restores batch limit");
         for(int nativeLimit:new int[]{1,16,64})for(int total:new int[]{1,16,63,64,65,128,255,256}){int left=total,escrow=0,tickets=0;while(left>0){int take=Math.min(nativeLimit,ServerHardware.part(left));check(take>0&&take<=64&&take<=nativeLimit,"escrow obeys native stack limit");left-=take;escrow+=take;tickets++;}check(escrow==total&&tickets<=total,"batch splitting conserves count");}
-        for(String id:ServerHardware.MODULES)check(!ModuleFabrication.MODULES.contains(id),"server upgrade cannot use cheap network module fabrication: "+id);
         var command=dev.netlab.automation.core.AutomationCli.parse("show server",1,"server");check(command.name().equals("show server"),"server thermal diagnostics are a real CLI command");rejects(()->dev.netlab.automation.core.AutomationCli.parse("show server",1,"endpoint"),"thermal diagnostics are server-only");
         var stock=new AutomationProgram.Stock("a","b","minecraft:coal",-1,-1,1024,256);check(stock.batch()==256,"automation rules retain upgraded batch sizes");
         return checks;

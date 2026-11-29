@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "netlabautomation:block/external_power_side",
+    "north": "netlabautomation:block/external_power_front",
+    "south": "netlabautomation:block/external_power_rear",
+    "east": "netlabautomation:block/external_power_side",
+    "west": "netlabautomation:block/external_power_side",
+    "up": "netlabautomation:block/external_power_top",
+    "down": "netlabautomation:block/external_power_side"
+  }
+}

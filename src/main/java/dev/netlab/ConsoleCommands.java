@@ -19,7 +19,7 @@ public final class ConsoleCommands {
             var extension=dev.netlab.api.ConsoleExtensions.HANDLERS.get(target.device().kind);
             String banner=extension!=null?extension.open(new dev.netlab.api.ConsoleExtensions.Context(p,target,network)):target.device().kind.equals("traffic")?TrafficControllers.open(l,network,target.id(),target.cli()):target.cli().open(target.device())+"\n"+prompt(target);
             if(e.attachSession(target.cli().sessionId+":"+target.cli().loginEpoch))e.busy=false;
-            dev.netlab.api.LearningEvents.emit(p,"console.open",target.entity(),target.id()==target.entity().slotId(1)?1:0);
+            dev.netlab.api.LearningEvents.emit(p,"console.open",target.entity(),target.bay());
             if(!e.busy)store.append(e,"Terminal: 9600 8N1\n"+banner);TerminalHistory.send(p,pc,e,"",true,true,true);return;
         }
         if(!Hardware.powered(pc.device)&&msg.token().isEmpty()){PacketDistributor.sendToPlayer(p,new Packets.Output(msg.pos(),"ПК выключен. Включи питание.",false));return;}

@@ -65,7 +65,7 @@ public final class SputnikPackets {
     }
     public static void panel(ServerPlayer p,SputnikRef r,boolean open,String status){var out=new JsonObject();var s=r.state();out.addProperty("kind",r.device().kind);out.addProperty("name",r.device().hostname);out.addProperty("ip",r.ip());out.addProperty("id",r.device().identity);out.addProperty("network",s.network);out.addProperty("satellite",s.satellite);out.addProperty("azimuth",s.azimuth);out.addProperty("elevation",s.elevation);out.addProperty("volume",s.volume);out.addProperty("enabled",s.enabled);out.addProperty("power",Hardware.powered(r.device()));out.addProperty("status",status.isBlank()?SatelliteLinks.status(r):status);out.addProperty("memory",MemoryCards.status(r.device()));PacketDistributor.sendToPlayer(p,new State(r.host().getBlockPos(),r.bay(),out.toString(),open));}
     private static void handle(ServerPlayer p,Action q){
-        if(q.bay<0||q.bay>1)return;
+        if(q.bay<0||q.bay>=dev.netlab.core.RackLayout.BAY_COUNT)return;
         if(q.action.equals("learningLoaded")){BrowserLearning.loaded(p,q.pos);return;}
         if(q.action.equals("browserClose")){var old=BROWSERS.get(p.getUUID());if(old!=null&&old.pos.equals(q.pos)){BROWSERS.remove(p.getUUID());InternetBridge.closePlayer(p);}return;}
         var h=dev.netlab.api.PortableHosts.resolve(p,q.pos);if(h==null)return;

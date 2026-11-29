@@ -14,18 +14,33 @@ public class DeviceEntity extends BlockEntity {
   private static final Gson GSON = new Gson();
   public Device device;
   public Device upperDevice;
+  private Device middleDevice;
   public int energy;public long energyReceivedTick=Long.MIN_VALUE;public int energyReceived;
   public boolean rackSupply,rackPowered;public String rackSupplyId="";
   public final Map<Integer,PowerSystem.Peer> powerLinks=new HashMap<>();
   private final Map<UUID,Integer> selectedSlots=new HashMap<>();
-  private final Map<UUID,Console> upperSessions=new HashMap<>();
   public void selectSlot(UUID player,int slot){selectedSlots.put(player,((DeviceBlock)getBlockState().getBlock()).rack?slot:0);}
-  public Device selectedDevice(UUID player){return selectedSlots.getOrDefault(player,0)==1?upperDevice:device;}
+  public Device selectedDevice(UUID player){return bayDevice(selectedSlots.getOrDefault(player,0));}
   public long selectedId(UUID player){return slotId(selectedSlots.getOrDefault(player,0));}
-  public long slotId(int slot){return slot==0?worldPosition.asLong():worldPosition.below(1024).asLong();}
-  public Device portDevice(int encoded){return encoded>=128?upperDevice:device;}
+  public long slotId(int slot){return RackAddress.id(worldPosition,slot);}
+  public int bayOf(long id){return id==slotId(2)?2:id==slotId(1)?1:0;}
+  public int bayCount(){return getBlockState().getBlock() instanceof DeviceBlock block&&block.rack?RackLayout.BAY_COUNT:1;}
+  public Device bayDevice(int bay){
+    return switch(bay){case 0->device;case 1->upperDevice;case 2->middleDevice;default->null;};
+  }
+  public void setRackBay(int bay, Device board) {
+    switch (bay) {
+      case 0 -> device = board == null ? new Device("rack") : board;
+      case 1 -> upperDevice = board;
+      case 2 -> middleDevice = board;
+      default -> throw new IllegalArgumentException("Invalid rack bay " + bay);
+    }
+    var oldSessions = sessions.get(bay);
+    if (oldSessions != null) oldSessions.clear();
+  }
+  public Device portDevice(int encoded){return encoded<0?null:bayDevice(encoded/128);}
   public boolean hasPort(int encoded) {
-    if (encoded < 0 || encoded >= 256) return false;
+    if (encoded < 0 || encoded >= bayCount()*128) return false;
     Device target = portDevice(encoded);
     return target != null && encoded % 128 < target.ports.size();
   }
@@ -74,7 +89,7 @@ public class DeviceEntity extends BlockEntity {
   @Override
   public void onLoad() {
     super.onLoad();
-    if(level instanceof ServerLevel server)for(int slot=0;slot<2;slot++){var d=slot==0?device:upperDevice;if(d!=null&&d.kind.equals("router")){var vpn=dev.netlab.api.VpnStore.get(server);if(MemoryCards.present(d)&&MemoryCards.card(d).active){vpn.migrate(slotId(slot),d);MemoryCards.sync(d);}vpn.restore(slotId(slot),d);}}
+    if(level instanceof ServerLevel server)for(int slot=0;slot<bayCount();slot++){var d=bayDevice(slot);if(d!=null&&d.kind.equals("router")){var vpn=dev.netlab.api.VpnStore.get(server);if(MemoryCards.present(d)&&MemoryCards.card(d).active){vpn.migrate(slotId(slot),d);MemoryCards.sync(d);}vpn.restore(slotId(slot),d);}}
     PowerSystem.initialize(this);
     CableInventory.loaded(this);
     synchronized (LOADED) {
@@ -121,7 +136,7 @@ public class DeviceEntity extends BlockEntity {
   private final Map<Integer,Long> portEpochs=new HashMap<>();
   public long portEpoch(int port){return portEpochs.getOrDefault(port,0L);}
   public void connectionChanged(int port){portEpochs.merge(port,1L,Long::sum);TerminalHistory.cut(this,port);ConsoleAccess.connectionChanged(this,port);}
-  private final Map<UUID, Console> sessions = new HashMap<>();
+  private final Map<Integer,Map<UUID,Console>> sessions = new HashMap<>();
   public DeviceEntity(BlockPos p, BlockState s) {
     this(NetLab.DEVICE.get(),p,s);
   }
@@ -129,16 +144,17 @@ public class DeviceEntity extends BlockEntity {
     super(type,p,s);
     device = new Device(((DeviceBlock) s.getBlock()).kind);
     if(device.kind.equals("pc"))Hardware.initializeHost(device,s.getBlock()==NetLab.LAPTOP.get());
+    if(s.getBlock()==NetLab.LAPTOP.get())Hardware.addLaptopHdmi(device);
     if(device.kind.equals("router")||device.kind.equals("switch")||device.kind.equals("traffic"))Hardware.ensure(device);
     PowerSystem.prepare(device);
     MemoryCards.fresh(device);
   }
   public Console session(UUID player) {
-    if(selectedSlots.getOrDefault(player,0)==1)return upperSessions.computeIfAbsent(player,id->new Console());
-    return sessions.computeIfAbsent(player, id -> new Console());
+    return sessions.computeIfAbsent(selectedSlots.getOrDefault(player,0), bay -> new HashMap<>())
+        .computeIfAbsent(player, id -> new Console());
   }
   public void changed() {
-    if(level!=null&&!level.isClientSide){MemoryCards.sync(device);if(upperDevice!=null)MemoryCards.sync(upperDevice);}
+    if(level!=null&&!level.isClientSide)for(int bay=0;bay<bayCount();bay++){var board=bayDevice(bay);if(board!=null)MemoryCards.sync(board);}
     setChanged();
     if (level != null)
       level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -147,7 +163,12 @@ public class DeviceEntity extends BlockEntity {
     var s = new StringBuilder("Ports (front: "+getBlockState().getValue(DeviceBlock.FACING).getName()+"): ");
     for (int p = 0; p < device.ports.size(); p++)
       if(!device.ports.get(p).hidden&&!device.ports.get(p).virtual)s.append(device.portName(p)).append(links.containsKey(p) ? "[wired] " : "[free] ");
-    if(upperDevice!=null){s.append("\nUpper slot: ");for(int p=0;p<upperDevice.ports.size();p++)s.append(upperDevice.portName(p)).append(links.containsKey(128+p)?"[wired] ":"[free] ");}
+    for(int bay=1;bay<bayCount();bay++){
+      var board=bayDevice(bay);
+      if(board==null)continue;
+      s.append(bay==1?"\nUpper slot: ":"\nMiddle slot: ");
+      for(int p=0;p<board.ports.size();p++)s.append(board.portName(p)).append(links.containsKey(bay*128+p)?"[wired] ":"[free] ");
+    }
     return s.toString();
   }
   public void disconnect(int port) {
@@ -176,8 +197,7 @@ public class DeviceEntity extends BlockEntity {
   @Override
   protected void saveAdditional(CompoundTag tag, HolderLookup.Provider regs) {
     super.saveAdditional(tag, regs);
-    StoredJson.put(tag,"device", GSON.toJson(MemoryCards.saved(device)));
-    if(upperDevice!=null)StoredJson.put(tag,"upperDevice",GSON.toJson(MemoryCards.saved(upperDevice)));
+    writeDevices(tag, true);
     ListTag list = new ListTag();
     links.forEach((port, peer) -> list.add(saveCablePeer(port,peer)));
     tag.put("links", list);
@@ -195,12 +215,12 @@ public class DeviceEntity extends BlockEntity {
     boolean missingIdentity=device.identity==null||device.identity.isBlank();boolean missingConsole=Set.of("server","endpoint","sniffer").contains(device.kind)&&device.ports.stream().noneMatch(port->port.console);boolean oldPortNames=Set.of("router","switch").contains(device.kind)&&device.hardware!=null&&device.hardware.portNamingVersion<1;device.normalize();if(missingIdentity||missingConsole||oldPortNames)setChanged();
     if(device.kind.equals("pc")&&device.hardware==null)Hardware.ensure(device).profile=getBlockState().getBlock()==NetLab.LAPTOP.get()?"Laptop-PT":"PC-PT";
     if(device.kind.equals("pc")&&Hardware.migrateHostConsole(device))setChanged();
+    if(getBlockState().getBlock()==NetLab.LAPTOP.get()&&Hardware.addLaptopHdmi(device))setChanged();
     if(device.kind.equals("router")||device.kind.equals("switch")||device.kind.equals("traffic"))Hardware.ensure(device);
     PowerSystem.prepare(device);
-    upperDevice=tag.contains("upperDevice")?GSON.fromJson(StoredJson.get(tag,"upperDevice"),Device.class):null;
-    if(upperDevice!=null){boolean oldNames=Set.of("router","switch").contains(upperDevice.kind)&&upperDevice.hardware!=null&&upperDevice.hardware.portNamingVersion<1;upperDevice.normalize();if(oldNames)setChanged();}
-    if(upperDevice!=null)Hardware.ensure(upperDevice);
-    if(level==null||!level.isClientSide){MemoryCards.migrate(device);if(upperDevice!=null)MemoryCards.migrate(upperDevice);}
+    upperDevice=readRackDevice(tag,"upperDevice");
+    middleDevice=readRackDevice(tag,"middleDevice");
+    if(level==null||!level.isClientSide)for(int bay=0;bay<bayCount();bay++){var board=bayDevice(bay);if(board!=null)MemoryCards.migrate(board);}
     links.clear();
     portEpochs.clear();var epochs=tag.getCompound("portEpochs");for(String key:epochs.getAllKeys())if(key.matches("p[0-9]{1,3}"))portEpochs.put(Integer.parseInt(key.substring(1)),epochs.getLong(key));
     for (var t : tag.getList("links", Tag.TAG_COMPOUND)) {
@@ -208,9 +228,25 @@ public class DeviceEntity extends BlockEntity {
       var peer=loadCablePeer(c);if(peer!=null)links.put(c.getInt("port"),peer);
     }
   }
+  private Device readRackDevice(CompoundTag tag,String key) {
+    if (!tag.contains(key)) return null;
+    var board=GSON.fromJson(StoredJson.get(tag,key),Device.class);
+    boolean oldNames=Set.of("router","switch").contains(board.kind)&&board.hardware!=null&&board.hardware.portNamingVersion<1;
+    board.normalize();
+    Hardware.ensure(board);
+    if (oldNames) setChanged();
+    return board;
+  }
+  static final List<String> DEVICE_TAGS=List.of("device","upperDevice","middleDevice");
+  private void writeDevices(CompoundTag tag,boolean saved) {
+    for (int bay=0;bay<bayCount();bay++) {
+      var board=bayDevice(bay);
+      if (board!=null) StoredJson.put(tag,DEVICE_TAGS.get(bay),GSON.toJson(saved?MemoryCards.saved(board):board));
+    }
+  }
   @Override
   public CompoundTag getUpdateTag(HolderLookup.Provider r) {
-    var tag=saveWithoutMetadata(r);StoredJson.put(tag,"device",GSON.toJson(device));if(upperDevice!=null)StoredJson.put(tag,"upperDevice",GSON.toJson(upperDevice));return MemoryCards.publicTag(tag);
+    var tag=saveWithoutMetadata(r);writeDevices(tag,false);return MemoryCards.publicTag(tag);
   }
   @Override
   public ClientboundBlockEntityDataPacket getUpdatePacket() {

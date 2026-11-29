@@ -25,8 +25,11 @@
   "item.netlab.rack_power_supply": "Блок питания шкафа",
   "item.netlab.power_cable": "Кабель питания",
   "item.netlab.wall_power_cable": "Кабель питания",
-  "itemGroup.netlab.modules": "NetLab модули",
   "block.netlab.creative_energy_source": "Творческий генератор",
   "item.netlab.advanced_circuit_board": "Улучшенная плата CISCO",
-  "block.netlab.vkusno_i_tochka_block": "Вкусно и точка"
+  "block.netlab.vkusno_i_tochka_block": "Вкусно и точка",
+  "block.netlab.projector": "Проектор",
+  "item.netlab.module_nl_packet_analyzer": "Анализатор пакетов — NL-PACKET-ANALYZER",
+  "itemGroup.netlab.section.equipment": "Техника",
+  "itemGroup.netlab.section.modules": "Модули"
 }

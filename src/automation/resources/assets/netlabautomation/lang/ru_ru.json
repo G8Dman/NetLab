@@ -5,5 +5,8 @@
   "item.netlabautomation.module_nl_server_accelerator": "Плата ускорения сервера",
   "item.netlabautomation.module_nl_server_buffer": "Плата объёма сервера",
   "item.netlabautomation.module_nl_server_cooler": "Обычный серверный кулер",
-  "item.netlabautomation.module_nl_server_cooler_pro": "Улучшенный серверный кулер"
+  "item.netlabautomation.module_nl_server_cooler_pro": "Улучшенный серверный кулер",
+  "block.netlabautomation.external_power_supply": "Внешний блок питания",
+  "netlabautomation.external_power_supply.active": "Вход FE подключён. До %s FE/тик на соседние блоки.",
+  "netlabautomation.external_power_supply.unpowered": "Подключи кабель NetLab к заднему входу FE."
 }

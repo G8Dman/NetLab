@@ -198,7 +198,6 @@ public final class CoreTest {
     checks += AutomationDemoTest.run();
     checks += PowerAndPortableTest.run();
     checks += WallCablePathTest.run();
-    checks += ModuleFabricationTest.run();
     checks += ManagementTest.run();
     checks += ItemPacketTest.run();
     checks += MobileTest.run();

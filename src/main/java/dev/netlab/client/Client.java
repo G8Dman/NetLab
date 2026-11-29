@@ -19,7 +19,11 @@ public final class Client {
     }
     public static void openGuide(){Minecraft.getInstance().setScreen(new GuideBookScreen());}
     public Client(ModContainer c){c.registerExtensionPoint(IConfigScreenFactory.class,ConfigurationScreen::new);}
-    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerBlockEntityRenderer(NetLab.DEVICE.get(),CableRenderer::new);}
+    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
+        e.registerBlockEntityRenderer(NetLab.DEVICE.get(),CableRenderer::new);
+        e.registerBlockEntityRenderer(NetLab.PROJECTOR_ENTITY.get(),ProjectorRenderer::new);
+    }
+    @SubscribeEvent public static void disconnected(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e){ProjectorRenderer.reset();}
     @SubscribeEvent public static void menus(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event){event.register(NetLab.MODULE_ASSEMBLER_MENU.get(),ModuleAssemblerScreen::new);}
     @SubscribeEvent public static void gui(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event){
         event.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(NetLab.ID,"diagnostics"),DiagnosticsOverlay::render);
@@ -29,6 +33,7 @@ public final class Client {
         if(mc.screen instanceof ConsoleScreen screen&&screen.pos.equals(msg.pos()))screen.complete(msg);
     }
     public static void panel(Packets.PanelData msg){
+        if(msg.bay()==RackPanel.PANEL_BAY){RackPanelScreen.receive(msg);return;}
         var mc=Minecraft.getInstance();
         if(mc.screen instanceof FrontPanelScreen screen&&screen.pos.equals(msg.pos())&&screen.bay==msg.bay())screen.update(msg.json());
         else if(msg.open())mc.setScreen(new FrontPanelScreen(msg.pos(),msg.bay(),msg.json(),mc.screen));

@@ -5,5 +5,8 @@
   "item.netlabautomation.module_nl_server_accelerator": "Server Acceleration Board",
   "item.netlabautomation.module_nl_server_buffer": "Server Buffer Board",
   "item.netlabautomation.module_nl_server_cooler": "Basic Server Cooler",
-  "item.netlabautomation.module_nl_server_cooler_pro": "Advanced Server Cooler"
+  "item.netlabautomation.module_nl_server_cooler_pro": "Advanced Server Cooler",
+  "block.netlabautomation.external_power_supply": "External Power Supply",
+  "netlabautomation.external_power_supply.active": "FE input connected. Up to %s FE/t to neighboring blocks.",
+  "netlabautomation.external_power_supply.unpowered": "Attach a NetLab power cable to the rear FE input."
 }

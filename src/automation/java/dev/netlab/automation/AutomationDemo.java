@@ -28,7 +28,7 @@ public final class AutomationDemo {
                 if(!available(l,floor)||!l.isEmptyBlock(floor)&&!l.getBlockState(floor).isFaceSturdy(l,floor,Direction.UP)){ctx.getSource().sendFailure(Component.literal("Нужно свободное загруженное место 11×7×3 блока к югу (+Z), с ровной опорой или воздухом снизу. Существующие блоки не заменяются."));return 0;}
                 for(int y=0;y<AutomationDemoPlan.HEIGHT;y++){var pos=start.offset(x,y,z);if(!available(l,pos)||!l.isEmptyBlock(pos)){ctx.getSource().sendFailure(Component.literal("Стенд не построен: освободи область 11×7×3 к югу (+Z). Мешает блок "+pos.toShortString()+". Ничего не заменено."));return 0;}}
             }
-            var occupied=new ArrayList<String>();for(var host:DeviceEntity.loaded(l))for(var d:Arrays.asList(host.device,host.upperDevice))if(d!=null)for(var port:d.ports)if(!port.ip.isBlank())occupied.add(port.ip);
+            var occupied=new ArrayList<String>();for(var host:DeviceEntity.loaded(l))for(int bay=0;bay<host.bayCount();bay++){var d=host.bayDevice(bay);if(d!=null)for(var port:d.ports)if(!port.ip.isBlank())occupied.add(port.ip);}
             AutomationDemoPlan.Address a;try{a=AutomationDemoPlan.choose(occupied);}catch(IllegalArgumentException e){ctx.getSource().sendFailure(Component.literal(e.getMessage()));return 0;}
             var book=book(a,start);
             for(int x=0;x<AutomationDemoPlan.WIDTH;x++)for(int z=0;z<AutomationDemoPlan.DEPTH;z++){var floor=start.offset(x,-1,z);if(l.isEmptyBlock(floor))l.setBlockAndUpdate(floor,Blocks.SMOOTH_STONE.defaultBlockState());}

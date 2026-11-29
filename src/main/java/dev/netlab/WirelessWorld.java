@@ -15,9 +15,16 @@ public final class WirelessWorld {
         if(level instanceof net.minecraft.server.level.ServerLevel server)n.vpnCommand=(id,line)->dev.netlab.api.VpnStore.get(server).configure(n,id,line);
         var positions=new HashMap<Long,Wireless.Position>();var entities=new HashMap<Long,DeviceEntity>();
         for(var e:DeviceEntity.loaded(level)){
-            if(n.devices.size()>=1022)break;long id=e.getBlockPos().asLong();entities.put(id,e);n.devices.put(id,e.device);
-            var pos=e.getBlockPos();var point=new Wireless.Position(pos.getX(),pos.getY(),pos.getZ());positions.put(id,point);
-            if(e.upperDevice!=null){n.devices.put(e.slotId(1),e.upperDevice);positions.put(e.slotId(1),point);}
+            if(n.devices.size()>=1022)break;
+            var pos=e.getBlockPos();
+            entities.put(pos.asLong(),e);
+            var point=new Wireless.Position(pos.getX(),pos.getY(),pos.getZ());
+            for(int bay=0;bay<e.bayCount();bay++){
+                var board=e.bayDevice(bay);
+                if(board==null)continue;
+                long id=e.slotId(bay);
+                n.devices.put(id,board);positions.put(id,point);
+            }
         }
         for(var e:entities.values())for(var entry:e.links.entrySet()){
             long id=e.getBlockPos().asLong();var peer=entry.getValue();var other=entities.get(peer.pos());if(other==null)continue;
@@ -29,7 +36,8 @@ public final class WirelessWorld {
         Wireless.rebuild(n,positions);if(level instanceof net.minecraft.server.level.ServerLevel server)Simulation.bind(server,n);if(extensions)for(var hook:dev.netlab.api.TopologyExtensions.BUILD)hook.accept(level,n);return n;
     }
     public static Map<Long,Wireless.Position> positions(Level level){var out=new HashMap<Long,Wireless.Position>();for(var e:DeviceEntity.loaded(level)){
-        var p=e.getBlockPos();var point=new Wireless.Position(p.getX(),p.getY(),p.getZ());out.put(p.asLong(),point);if(e.upperDevice!=null)out.put(e.slotId(1),point);
+        var p=e.getBlockPos();var point=new Wireless.Position(p.getX(),p.getY(),p.getZ());
+        for(int bay=0;bay<e.bayCount();bay++)if(e.bayDevice(bay)!=null)out.put(e.slotId(bay),point);
     }return out;}
-    public static void changed(Level level,Network n){for(long id:n.changed){var pos=BlockPos.of(id);if(pos.getY()<level.getMinBuildHeight())pos=pos.above(1024);if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof DeviceEntity e)e.changed();}}
+    public static void changed(Level level,Network n){for(long id:n.changed){var pos=RackAddress.decode(level,id).pos();if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof DeviceEntity e)e.changed();}}
 }

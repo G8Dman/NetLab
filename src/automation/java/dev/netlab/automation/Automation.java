@@ -1,7 +1,6 @@
 package dev.netlab.automation;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -18,10 +17,15 @@ public final class Automation {
     public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     public static final DeferredItem<dev.netlab.api.PortableModules.ModuleItem> PHONE_MANAGER=ITEMS.register("phone_automation_module",()->new dev.netlab.api.PortableModules.ModuleItem(new Item.Properties().stacksTo(1),"CISCO-POCKET-AUTOMATION","automation","Модуль автоматики Cisco Pocket"));
     public static final DeferredRegister<BlockEntityType<?>> ENTITIES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,ID);
-    public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
     public static final DeferredBlock<AutomationBlock> INTERFACE=block("multiinterface","endpoint");
     public static final DeferredBlock<AutomationBlock> SERVER=block("management_server","server");
     public static final DeferredBlock<AutomationBlock> ANALYZER=block("packet_analyzer","sniffer");
+    public static final DeferredBlock<ExternalPowerBlock> EXTERNAL_POWER=BLOCKS.register("external_power_supply",
+            ()->new ExternalPowerBlock(BlockBehaviour.Properties.of().strength(3).requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.METAL)));
+    public static final DeferredItem<BlockItem> EXTERNAL_POWER_ITEM=ITEMS.registerSimpleBlockItem("external_power_supply",EXTERNAL_POWER);
+    public static final Supplier<BlockEntityType<ExternalPowerEntity>> EXTERNAL_POWER_ENTITY=ENTITIES.register("external_power_supply",
+            ()->BlockEntityType.Builder.of(ExternalPowerEntity::new,EXTERNAL_POWER.get()).build(null));
     public static final java.util.Map<String,DeferredItem<dev.netlab.ModuleItem>> MODULE_ITEMS=new java.util.LinkedHashMap<>();
     static {for(String id:dev.netlab.automation.core.ServerHardware.MODULES)MODULE_ITEMS.put(id,ITEMS.register(dev.netlab.ModuleItem.itemId(id),()->new dev.netlab.ModuleItem(new Item.Properties().stacksTo(16),id)));}
     public static final Supplier<BlockEntityType<AutomationEntity>> ENTITY=ENTITIES.register("node",()->BlockEntityType.Builder.of(AutomationEntity::new,INTERFACE.get(),SERVER.get(),ANALYZER.get()).build(null));
@@ -32,6 +36,13 @@ public final class Automation {
     private static boolean thermalIntegrated;
     public static synchronized void integrateThermal(){
         if(thermalIntegrated)return;thermalIntegrated=true;
+        dev.netlab.NetLab.EXTRA_MODULE_ITEMS.addAll(MODULE_ITEMS.values());
+        dev.netlab.CreativeSections.registerAddon(ID,"Automation",output->{
+            output.accept(INTERFACE.get());
+            output.accept(SERVER.get());
+            output.accept(ANALYZER.get());
+            output.accept(EXTERNAL_POWER.get());
+        });
         dev.netlab.api.PortableModules.register(new dev.netlab.api.PortableModules.Definition("CISCO-POCKET-AUTOMATION","automation","Управление автоматикой",PHONE_MANAGER));
         dev.netlab.NetLab.EXTRA_MODULE_ITEMS.add(PHONE_MANAGER);
         dev.netlab.api.PortableHosts.BINDERS.put("automation",(player,host,bay)->{
@@ -41,13 +52,12 @@ public final class Automation {
             return new dev.netlab.core.HandsetConfiguration.Binding(node.device.identity,node.ip(),player.serverLevel().dimension().location().toString());
         });
         dev.netlab.MemoryCards.PHYSICAL.add(ServerThermal::preserve);dev.netlab.MemoryCards.APPLY.add(ServerThermal::preserve);
-        dev.netlab.FrontPanel.EXTRA_STATUS.add((host,bay)->{var d=bay==0?host.device:host.upperDevice;return d==null?"":ServerThermal.summary(d);});
+        dev.netlab.FrontPanel.EXTRA_STATUS.add((host,bay)->{var d=host.bayDevice(bay);return d==null?"":ServerThermal.summary(d);});
     }
     public Automation(IEventBus bus, net.neoforged.fml.ModContainer container){
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,dev.netlab.automation.compat.Ae2AutomationPolicy.CONFIG);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,dev.netlab.automation.compat.Ae2AutomationPolicy::interact);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.automation.compat.Ae2AutomationPolicy::opened);
-        MODULE_ITEMS.values().forEach(item->dev.netlab.NetLab.EXTRA_MODULE_ITEMS.add(item));
         integrateThermal();
         dev.netlab.api.RackDevices.register("server",SERVER);
         dev.netlab.api.RackDevices.INSTALLED.add(i->{var a=AutomationNode.of(i.host(),i.slot());if(a!=null){if(a.owner==null)a.owner=i.player().getUUID();a.changed();}});
@@ -55,9 +65,7 @@ public final class Automation {
         dev.netlab.MemoryCards.APPLY.add(AutomationNode::applyMemory);
         dev.netlab.api.RackDevices.GUARDS.add((player,host,slot)->{var a=AutomationNode.of(host,slot);return a==null||a.owns(player.getUUID());});
         BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);
-        TABS.register("automation",()->CreativeModeTab.builder().title(Component.literal("NetLab Automation")).icon(()->SERVER.get().asItem().getDefaultInstance())
-            .displayItems((p,o)->{o.accept(INTERFACE.get());o.accept(SERVER.get());o.accept(ANALYZER.get());o.accept(PHONE_MANAGER.get());}).build());
-        TABS.register(bus);bus.addListener(AutomationPackets::register);bus.addListener(ManagementPackets::register);
+        bus.addListener(AutomationPackets::register);bus.addListener(ManagementPackets::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(AutomationPrograms::tick);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ServerThermal::tick);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ManagementService::tick);

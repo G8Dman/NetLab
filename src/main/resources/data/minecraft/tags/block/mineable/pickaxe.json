@@ -4,6 +4,30 @@
     "netlab:ciscium_ore",
     "netlab:deepslate_ciscium_ore",
     "netlab:module_assembler",
-    "netlab:ciscium_block"
+    "netlab:ciscium_block",
+    {
+      "id": "netlabmobile:sector_antenna",
+      "required": false
+    },
+    {
+      "id": "netlabmobile:radio_unit",
+      "required": false
+    },
+    {
+      "id": "netlabmobile:baseband_unit",
+      "required": false
+    },
+    {
+      "id": "netlabmobile:mobile_core",
+      "required": false
+    },
+    {
+      "id": "netlabmobile:sim_station",
+      "required": false
+    },
+    {
+      "id": "netlabautomation:external_power_supply",
+      "required": false
+    }
   ]
 }
