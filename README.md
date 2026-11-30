@@ -4,7 +4,7 @@
 
 **Собери сеть. Настрой оборудование. Проследи путь каждого пакета.**
 
-Minecraft **1.21.1** · NeoForge **21.1.265** · Java **21** · **Alpha**
+NetLab **1.1** · Minecraft **1.21.1** · NeoForge **21.1.265** · Java **21**
 
 [Документация](docs/README.md) · [Первая лабораторная](docs/LAB-01.md) · [Поддержанные команды](docs/COMMAND-AUDIT.md)
 
@@ -16,7 +16,7 @@ NetLab превращает Minecraft в учебную сетевую лабо�
 
 ## Скачать NetLab для Minecraft 1.21.1
 
-**[Скачать netlab-0.26.1-alpha.jar](https://github.com/G8Dman/NetLab/releases/download/netlab-mc1.21.1-v0.26.1-alpha/netlab-0.26.1-alpha.jar)** · [Все релизы](https://github.com/G8Dman/NetLab/releases) · [JAR в репозитории](mods/)
+**[Скачать netlab-1.1.0.jar](https://github.com/G8Dman/NetLab/releases/download/netlab-mc1.21.1-v1.1.0/netlab-1.1.0.jar)** · [Все релизы](https://github.com/G8Dman/NetLab/releases) · [JAR в репозитории](mods/)
 
 Один JAR включает NetLab, Automation, Mobile, Sputnik, Media и Academy. При переходе со старого комплекта убери из `mods/` все шесть старых JAR NetLab. Внутренние идентификаторы блоков, предметов и сохранений остались прежними. Комплект рассчитан на Windows 10/11 x64 и Linux x64.
 
@@ -158,9 +158,9 @@ docs/           инструкции и отчёты о проверках
 tools/          генераторы ресурсов и вспомогательные проверки
 ```
 
-## Статус разработки
+## Проверки и обратная связь
 
-Проект находится в alpha: поведение сети и набор поддержанных команд развиваются. Проверки ядра и отдельных runtime-компонентов не заменяют проверку интерфейсов и совместимости в игре. Подробнее: [аудит команд](docs/COMMAND-AUDIT.md), [проверки Mobile](docs/MOBILE-VALIDATION.md), [проверки Sputnik](docs/SPUTNIK-VALIDATION.json).
+Проверки ядра покрывают симуляцию сети и команды CLI. Отчёты о проверках доступны в документации. [Аудит команд](docs/COMMAND-AUDIT.md) · [Проверки Mobile](docs/MOBILE-VALIDATION.md) · [Проверки Sputnik](docs/SPUTNIK-VALIDATION.json)
 
 При сообщении об ошибке укажи версии установленных модов, схему соединений, настройки IP/VLAN/портов и шаги воспроизведения. Удали пароли и токены из прикладываемых логов.
 

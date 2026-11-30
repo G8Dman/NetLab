@@ -251,11 +251,20 @@ tasks.named('check') { dependsOn coreTest }
 
 // Keep the source sets for development checks and ship their outputs in one JAR.
 def bundledAddons = ['automation', 'mobile', 'sputnik', 'media', 'academy']
+def suiteVersion = mod_version.toString()
+bundledAddons.each { addon ->
+    tasks.named(sourceSets.named(addon).get().processResourcesTaskName, ProcessResources) {
+        inputs.property('suiteVersion', suiteVersion)
+        filesMatching('META-INF/neoforge.mods.toml') {
+            filter { String line -> line.replace('${mod_version}', suiteVersion) }
+        }
+    }
+}
 def addonMetadata = bundledAddons.collect { addon ->
     providers.fileContents(layout.projectDirectory.file("src/${addon}/resources/META-INF/neoforge.mods.toml")).asText.get()
 }
 def bundledMetadata = addonMetadata.collect { metadata ->
-    metadata.substring(metadata.indexOf('[[mods]]'))
+    metadata.substring(metadata.indexOf('[[mods]]')).replace('${mod_version}', suiteVersion)
 }.join('\n')
 
 tasks.named('jar', Jar) {

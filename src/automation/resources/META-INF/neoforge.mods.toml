@@ -3,7 +3,7 @@ loaderVersion="[1,)"
 license="All Rights Reserved"
 [[mods]]
 modId="netlabautomation"
-version="0.7.7-alpha"
+version="${mod_version}"
 displayName="NetLab Automation"
 description='''Network-controlled inventories, device capabilities, logistics and interception for NetLab.'''
 [[mixins]]
@@ -11,7 +11,7 @@ config="netlabautomation.mixins.json"
 [[dependencies.netlabautomation]]
 modId="netlab"
 type="required"
-versionRange="[0.25.6-alpha,)"
+versionRange="[1.1.0,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.netlabautomation]]

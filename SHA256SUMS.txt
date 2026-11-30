@@ -1,1 +1,1 @@
-e6ecbb5156e1f6fc832743064cbda553e12eb6079aab053ce58afd7159a8a9d4  mods/netlab-0.26.1-alpha.jar
+f90ad6bb44ac9df99b75df43bc45232236f8a0d1bbd92c9879e7d980aa00b213  mods/netlab-1.1.0.jar

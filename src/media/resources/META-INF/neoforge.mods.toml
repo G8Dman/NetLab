@@ -3,25 +3,25 @@ loaderVersion="[2,)"
 license="All Rights Reserved"
 [[mods]]
 modId="netlabmedia"
-version="0.2.9-alpha"
+version="${mod_version}"
 displayName="NetLab Media"
 description='''IPTV headends, synchronized television, audio distribution and routed microphone IP calls.'''
 [[dependencies.netlabmedia]]
 modId="netlab"
 type="required"
-versionRange="[0.25.6-alpha,)"
+versionRange="[1.1.0,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.netlabmedia]]
 modId="netlabsputnik"
 type="required"
-versionRange="[0.3.3-alpha,)"
+versionRange="[1.1.0,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.netlabmedia]]
 modId="netlabmobile"
 type="optional"
-versionRange="[0.4.0-alpha,)"
+versionRange="[1.1.0,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.netlabmedia]]
