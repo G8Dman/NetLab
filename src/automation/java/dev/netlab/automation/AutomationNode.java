@@ -57,6 +57,5 @@ public final class AutomationNode {
     public long id(){return host.slotId(slot);}
     public boolean isRemoved(){return host.isRemoved()||(host.bayDevice(slot))!=device||CACHE.getOrDefault(host,Map.of()).get(slot)!=this;}
     public String ip(){return device.ports.getFirst().ip;}
-    public boolean owns(UUID p){return owner==null||owner.equals(p);}
     public boolean managedBy(AutomationNode server){return device.kind.equals("endpoint")&&!manager.isBlank()&&manager.equals(server.ip())&&owner!=null&&owner.equals(server.owner);}
 }

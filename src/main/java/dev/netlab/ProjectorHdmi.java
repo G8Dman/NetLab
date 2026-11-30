@@ -13,14 +13,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 public final class ProjectorHdmi {
-    private static final int FRAME_INTERVAL = 4, LEASE_TICKS = 60;
+    private static final int LEASE_TICKS = 60;
+    // Empty View ends the display. One byte announces HDMI before the first JPEG.
+    private static final byte[] START = { 1 };
     private static final Map<ServerPlayer, Session> PRESENTERS = new WeakHashMap<>();
     public static BiPredicate<ServerPlayer, BlockPos> browserAllowed = (player, pos) -> false;
     public static Consumer<State> clientState = state -> {};
@@ -66,6 +70,7 @@ public final class ProjectorHdmi {
         public static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, View::projector, ByteBufCodecs.byteArray(ProjectionFrame.MAX_BYTES), View::pixels, View::new);
         @Override public Type<View> type() { return TYPE; }
+        public boolean starting() { return pixels.length == 1 && pixels[0] == START[0]; }
     }
 
     private static ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath(NetLab.ID, name); }
@@ -119,7 +124,9 @@ public final class ProjectorHdmi {
         PRESENTERS.entrySet().removeIf(entry -> entry.getKey() != player && entry.getValue().wire.projector() == wire.projector());
         var previous = PRESENTERS.get(player);
         if (previous != null) clear(player,previous);
-        PRESENTERS.put(player,new Session(level,request.pc(),wire));
+        var session = new Session(level,request.pc(),wire);
+        PRESENTERS.put(player,session);
+        broadcast(session,START);
         state(player,request.pc(),true,"Страница браузера видна игрокам рядом с проектором");
     }
 
@@ -128,16 +135,35 @@ public final class ProjectorHdmi {
         if (session == null || !session.pc.equals(message.pc())) return;
         long now = player.serverLevel().getGameTime();
         if (now < session.nextFrame && session.level == player.serverLevel()) return;
-        if (session.level != player.serverLevel() || now > session.expires
-                || !session.wire.equals(wire(player,message.pc()))) {
-            clear(player,session);
-            state(player,session.pc,false,"Связь HDMI прервана");
+        if (!valid(player,session)) {
+            stop(player,session);
             return;
         }
-        session.nextFrame = now + FRAME_INTERVAL;
+        session.nextFrame = now + 1;
         if (!ProjectionFrame.valid(message.pixels())) return;
         session.expires = now + LEASE_TICKS;
         broadcast(session,message.pixels());
+    }
+
+    private static boolean valid(ServerPlayer player, Session session) {
+        return !player.hasDisconnected() && session.level == player.serverLevel()
+                && session.level.getGameTime() <= session.expires
+                && session.wire.equals(wire(player,session.pc));
+    }
+
+    static void tick(ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % 10 != 0) return;
+        for (var entry : new ArrayList<>(PRESENTERS.entrySet())) {
+            var player = entry.getKey();
+            var session = entry.getValue();
+            if (player == null) continue;
+            if (!valid(player,session)) stop(player,session);
+        }
+    }
+
+    private static void stop(ServerPlayer player, Session session) {
+        clear(player,session);
+        if (!player.hasDisconnected()) state(player,session.pc,false,"Связь HDMI прервана");
     }
 
     private static void clear(ServerPlayer player, Session session) {

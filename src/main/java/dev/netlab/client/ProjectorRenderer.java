@@ -34,6 +34,7 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
     private static final Map<String,ProjectionTexture> TEXTURES=new LinkedHashMap<>(16,.75f,true);
     private static final Map<String,Long> REQUESTS=new LinkedHashMap<>();
     private static final int MAX_TEXTURES=8;
+    private static final long HDMI_TIMEOUT=3_500_000_000L;
     private record Live(ProjectorEntity projector, ProjectionTexture display, DynamicTexture pixels, long expires) {}
     private static final Map<BlockPos,Live> LIVE=new LinkedHashMap<>(16,.75f,true);
     private final CableRenderer cables;
@@ -42,12 +43,20 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
 
     @Override public void render(ProjectorEntity projector,float ticks,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
         cables.render(projector,ticks,pose,buffers,light,overlay);
+        var texture=staticImage(projector);
         var live=LIVE.get(projector.getBlockPos());
-        if(live!=null&&live.projector()==projector&&System.nanoTime()<live.expires()){
-            draw(projector,live.display(),pose,buffers);
-            return;
+        if(live!=null){
+            if(live.projector()==projector&&System.nanoTime()<live.expires()){
+                if(live.display()!=null)draw(projector,live.display(),pose,buffers);
+                return;
+            }
+            releaseLive(projector.getBlockPos());
         }
-        String digest=projector.image();if(digest.isEmpty())return;
+        if(texture!=null)draw(projector,texture,pose,buffers);
+    }
+
+    private static ProjectionTexture staticImage(ProjectorEntity projector){
+        String digest=projector.image();if(digest.isEmpty())return null;
         var texture=TEXTURES.get(digest);
         if(texture==null){
             long now=System.nanoTime();
@@ -57,9 +66,8 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
                 REQUESTS.put(digest,now+3_000_000_000L);
                 PacketDistributor.sendToServer(new ProjectorPackets.Fetch(projector.getBlockPos(),digest));
             }
-            return;
         }
-        draw(projector,texture,pose,buffers);
+        return texture;
     }
 
     private static void draw(ProjectorEntity projector,ProjectionTexture texture,PoseStack pose,MultiBufferSource buffers){
@@ -122,12 +130,17 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
         var game=Minecraft.getInstance();
         if(game.level==null||!(game.level.getBlockEntity(packet.projector()) instanceof ProjectorEntity projector))return;
         if(packet.pixels().length==0){releaseLive(packet.projector());return;}
+        long expires=System.nanoTime()+HDMI_TIMEOUT;
+        if(packet.starting()){
+            releaseLive(packet.projector());
+            rememberLive(packet.projector(),new Live(projector,null,null,expires));
+            return;
+        }
         try{
             var frame=ProjectionFrame.decode(packet.pixels());
             int width=frame.getWidth(),height=frame.getHeight();
             Live current=LIVE.get(packet.projector());
-            long expires=System.nanoTime()+2_500_000_000L;
-            if(current!=null&&current.projector()==projector){
+            if(current!=null&&current.projector()==projector&&current.pixels()!=null){
                 var pixels=current.pixels().getPixels();
                 if(pixels!=null&&pixels.getWidth()==width&&pixels.getHeight()==height){
                     fill(pixels,frame);current.pixels().upload();
@@ -142,9 +155,13 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
             texture.setFilter(true,false);
             var id=ResourceLocation.fromNamespaceAndPath(NetLab.ID,"projector_live/"+Long.toUnsignedString(packet.projector().asLong()));
             game.getTextureManager().register(id,texture);
-            LIVE.put(packet.projector(),new Live(projector,new ProjectionTexture(id,projectionLayer(id)),texture,expires));
-            if(LIVE.size()>MAX_TEXTURES)releaseLive(LIVE.keySet().iterator().next());
+            rememberLive(packet.projector(),new Live(projector,new ProjectionTexture(id,projectionLayer(id)),texture,expires));
         }catch(IOException|RuntimeException ignored){}
+    }
+
+    private static void rememberLive(BlockPos pos,Live live){
+        LIVE.put(pos,live);
+        if(LIVE.size()>MAX_TEXTURES)releaseLive(LIVE.keySet().iterator().next());
     }
 
     private static void fill(NativeImage texture,java.awt.image.BufferedImage frame){
@@ -161,13 +178,13 @@ public final class ProjectorRenderer implements BlockEntityRenderer<ProjectorEnt
 
     private static void releaseLive(BlockPos pos){
         var previous=LIVE.remove(pos);
-        if(previous!=null)Minecraft.getInstance().getTextureManager().release(previous.display().id());
+        if(previous!=null&&previous.display()!=null)Minecraft.getInstance().getTextureManager().release(previous.display().id());
     }
 
     static void reset(){
         var manager=Minecraft.getInstance().getTextureManager();
         TEXTURES.values().forEach(texture->manager.release(texture.id()));TEXTURES.clear();REQUESTS.clear();
-        LIVE.values().forEach(entry->manager.release(entry.display().id()));LIVE.clear();
+        LIVE.values().forEach(entry->{if(entry.display()!=null)manager.release(entry.display().id());});LIVE.clear();
     }
 
     @Override public boolean shouldRenderOffScreen(ProjectorEntity projector){return true;}

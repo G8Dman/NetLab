@@ -21,7 +21,7 @@ public final class AutomationBlock extends DeviceBlock {
         if(!l.isClientSide&&l.getBlockEntity(p) instanceof AutomationEntity node){var app=AutomationNode.of(node,0);if(app.owner==null)app.owner=placer==null?null:placer.getUUID();app.changed();}
     }
     @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player player,BlockHitResult hit){
-        if(!l.isClientSide&&l.getBlockEntity(p) instanceof AutomationEntity node){var app=AutomationNode.of(node,0);if(!app.owns(player.getUUID()))return InteractionResult.FAIL;if(kind.equals("sniffer"))AutomationPackets.send((ServerPlayer)player,app,"",true);else dev.netlab.FrontPanel.send((ServerPlayer)player,node,0,"Настройка через Console → Terminal");}
+        if(!l.isClientSide&&l.getBlockEntity(p) instanceof AutomationEntity node){var app=AutomationNode.of(node,0);if(kind.equals("sniffer"))AutomationPackets.send((ServerPlayer)player,app,"",true);else dev.netlab.FrontPanel.send((ServerPlayer)player,node,0,"Настройка через Console → Terminal");}
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
     @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){

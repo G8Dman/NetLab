@@ -57,7 +57,6 @@ public final class Mobile {
         RackDevices.register(MobileHardware.BBU,BBU);RackDevices.register(MobileHardware.CORE,CORE);
         for(String kind:List.of(MobileHardware.BBU,MobileHardware.CORE))RackDevices.INITIALIZERS.put(kind,MobileHardware::initialize);
         RackDevices.INSTALLED.add(i->{if(i.host().getLevel() instanceof net.minecraft.server.level.ServerLevel level){var ref=MobileRef.of(i.host(),i.slot());if(ref!=null&&ref.device().kind.startsWith("mobile_")){var s=ref.state();if(s.owner.isEmpty())s.owner=i.player().getUUID().toString();ref.changed(s);MobileChunks.register(level,i.host().getBlockPos());}}});
-        RackDevices.GUARDS.add((p,h,b)->{var ref=MobileRef.of(h,b);return ref==null||!ref.device().kind.startsWith("mobile_")||ref.state().owns(p.getUUID());});
         var console=new MobileConsole();for(String kind:List.of(MobileHardware.BBU,MobileHardware.CORE,MobileHardware.RRU,MobileHardware.STATION))ConsoleExtensions.HANDLERS.put(kind,console);
         MemoryCards.APPLY.add(MobileState::physical);MemoryCards.PHYSICAL.add(MobileState::physical);TopologyExtensions.PUBLIC_STATE.add(MobileState::redact);
         dev.netlab.core.Hardware.REMOVE_GUARDS.add((d,slot)->{if(MobileHardware.MODEM.equals(dev.netlab.core.Hardware.ensure(d).modules.get(slot))&&MobileState.get(d).sim!=null)throw new IllegalArgumentException("Сначала извлеки SIM в приложении «Мобильная сеть»");});

@@ -3,9 +3,7 @@ package dev.netlab;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -34,14 +32,10 @@ public final class ProjectorBlock extends DeviceBlock {
         return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,placement.getHorizontalDirection());
     }
 
-    @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,LivingEntity who,ItemStack item){
-        if(!level.isClientSide&&who!=null&&level.getBlockEntity(pos) instanceof ProjectorEntity projector)projector.owner(who.getUUID());
-    }
-
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
         if(player instanceof ServerPlayer server&&level.getBlockEntity(pos) instanceof ProjectorEntity projector){
             if(projector.canEdit(server))ProjectorPackets.status(server,projector,true,"");
-            else server.displayClientMessage(net.minecraft.network.chat.Component.literal("Настройки доступны владельцу проектора"),true);
+            else server.displayClientMessage(net.minecraft.network.chat.Component.literal("Нет прав настройки"),true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

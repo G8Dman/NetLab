@@ -5,7 +5,6 @@ import dev.netlab.DeviceEntity;
 import dev.netlab.core.Device;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -39,7 +38,6 @@ public final class AutomationPackets {
         r.playToClient(State.TYPE,State.CODEC,(msg,ctx)->dev.netlab.automation.client.AutomationClient.receive(msg));
     }
     public static void send(ServerPlayer player,AutomationNode node,String status,boolean open){
-        if(!node.owns(player.getUUID())){player.displayClientMessage(Component.literal("Устройство принадлежит другому игроку"),true);return;}
         if(node.owner==null){node.owner=player.getUUID();node.changed();}
         var out=new JsonObject();out.addProperty("kind",node.device.kind);out.addProperty("name",node.device.hostname);out.addProperty("ip",node.ip());out.addProperty("mask",node.device.ports.getFirst().mask);out.addProperty("gateway",node.device.gateway);
         out.addProperty("manager",node.manager);out.addProperty("target",node.target.getName());out.addProperty("extract",node.extract);out.addProperty("insert",node.insert);out.addProperty("control",node.control);out.addProperty("requireVpn",node.requireVpn);out.addProperty("running",node.running);out.addProperty("status",status.isBlank()?node.last:status);out.addProperty("remote",node.remoteSnapshot);out.add("rules",JSON.toJsonTree(node.rules));out.add("captures",JSON.toJsonTree(node.captures));out.addProperty("capturedTicket",node.capturedTicket);
@@ -52,7 +50,7 @@ public final class AutomationPackets {
     }
     private static void handle(ServerPlayer p,Action req){
         var l=p.serverLevel();if(!l.hasChunkAt(req.pos)||p.distanceToSqr(req.pos.getX()+.5,req.pos.getY()+.5,req.pos.getZ()+.5)>64||!(l.getBlockEntity(req.pos) instanceof DeviceEntity host))return;
-        var node=AutomationNode.of(host,0);if(node==null||!node.owns(p.getUUID()))return;
+        var node=AutomationNode.of(host,0);if(node==null||!req.action.equals("refresh")&&!p.mayBuild())return;
         if(!req.action.equals("refresh")&&!node.device.kind.equals("sniffer")){send(p,node,"Настройка и программирование — через Console с ПК/ноутбука",false);return;}
         long now=l.getGameTime();if(now-RATE.getOrDefault(p.getUUID(),now-3)<2)return;if(RATE.size()>1024)RATE.clear();RATE.put(p.getUUID(),now);
         if(node.owner==null)node.owner=p.getUUID();

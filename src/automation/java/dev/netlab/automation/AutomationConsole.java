@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 /** All mutations require the physical console session and the owning player's authorization. */
 public final class AutomationConsole implements ConsoleExtensions.Handler {
     @Override public void flush(ConsoleAccess.Target target){var node=AutomationNode.of(target.entity(),target.bay());if(node!=null)node.persist();}
-    private AutomationNode node(ConsoleExtensions.Context c){var t=c.target();var a=AutomationNode.of(t.entity(),t.bay());if(a==null||!a.owns(c.player().getUUID()))throw new IllegalArgumentException("Устройство принадлежит другому игроку");if(a.owner==null){a.owner=c.player().getUUID();a.changed();}return a;}
+    private AutomationNode node(ConsoleExtensions.Context c){var t=c.target();var a=AutomationNode.of(t.entity(),t.bay());if(a==null)throw new IllegalArgumentException("Нужно устройство Automation");if(a.owner==null){a.owner=c.player().getUUID();a.changed();}return a;}
     @Override public String open(ConsoleExtensions.Context c){try{var a=node(c);return "NetLab Automation / Console 9600 8N1\nНастройка: enable → configure terminal. help — команды приложения.\n"+(a.device.kind.equals("server")&&a.passwordHash.isBlank()?"Первичная настройка: management password ПАРОЛЬ (8..64 символа).\n":"")+MemoryCards.status(a.device)+"\n"+c.target().cli().prompt(a.device);}catch(IllegalArgumentException e){return "% "+e.getMessage();}}
     @Override public CompletableFuture<String> execute(ConsoleExtensions.Context c,String line){
         var a=node(c);var cli=c.target().cli();var n=c.network();var l=(ServerLevel)a.getLevel();

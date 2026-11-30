@@ -173,6 +173,11 @@ public final class MediaRuntimeCheck {
             var hdmiCodec=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),registries);
             ProjectorHdmi.View.CODEC.encode(hdmiCodec,new ProjectorHdmi.View(BlockPos.ZERO,jpeg));
             check(Arrays.equals(ProjectorHdmi.View.CODEC.decode(hdmiCodec).pixels(),jpeg),"HDMI viewer payload preserves the actual captured pixels");
+            ProjectorHdmi.View.CODEC.encode(hdmiCodec,new ProjectorHdmi.View(BlockPos.ZERO,new byte[]{1}));
+            ProjectorHdmi.View.CODEC.encode(hdmiCodec,new ProjectorHdmi.View(BlockPos.ZERO,new byte[0]));
+            check(ProjectorHdmi.View.CODEC.decode(hdmiCodec).starting(),"HDMI takes priority before the first frame");
+            var ended=ProjectorHdmi.View.CODEC.decode(hdmiCodec);
+            check(ended.pixels().length==0&&!ended.starting(),"HDMI stop is distinguishable from the start and frame messages");
             hdmiCodec.release();
         }finally{
             try(var paths=Files.walk(world)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}

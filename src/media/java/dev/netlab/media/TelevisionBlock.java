@@ -108,7 +108,7 @@ public final class TelevisionBlock extends MediaBlock {
             if(point.y()>=.188&&point.y()<.29&&(point.x()>=.77||point.x()<=.23)){
                 var tv=MediaRef.of(host,0);
                 var settings=tv.state();
-                if(!player.mayBuild()||!settings.owns(player.getUUID()))return InteractionResult.FAIL;
+                if(!player.mayBuild())return InteractionResult.FAIL;
                 String message;
                 if(point.x()>=.77){
                     message=togglePower(settings);

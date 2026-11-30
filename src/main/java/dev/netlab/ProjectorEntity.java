@@ -9,8 +9,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.UUID;
-
 public final class ProjectorEntity extends DeviceEntity {
     public record Size(float distance,float width,float height){
         public Size{
@@ -22,7 +20,6 @@ public final class ProjectorEntity extends DeviceEntity {
 
     private Size size=new Size(5,6,3.375f);
     private String source="",image="";
-    private UUID owner;
     private long revision;
     private boolean loading;
 
@@ -38,8 +35,7 @@ public final class ProjectorEntity extends DeviceEntity {
     long begin(){loading=true;return ++revision;}
     boolean complete(long operation){if(operation!=revision)return false;loading=false;return true;}
 
-    void owner(UUID id){owner=id;setChanged();}
-    boolean canEdit(ServerPlayer player){return player.mayBuild()&&(owner==null||owner.equals(player.getUUID())||player.hasPermissions(2));}
+    boolean canEdit(ServerPlayer player){return player.mayBuild();}
 
     void apply(String source,String image,Size size){
         loading=false;revision++;
@@ -55,19 +51,18 @@ public final class ProjectorEntity extends DeviceEntity {
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.saveAdditional(tag,registries);writeDisplay(tag);
         tag.putString("source",source);
-        if(owner!=null)tag.putUUID("owner",owner);
     }
 
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.loadAdditional(tag,registries);
         String digest=tag.getString("image");image=ProjectorImages.validDigest(digest)?digest:"";
-        source=tag.getString("source");owner=tag.hasUUID("owner")?tag.getUUID("owner"):null;
+        source=tag.getString("source");
         try{size=new Size(tag.getFloat("distance"),tag.getFloat("width"),tag.getFloat("height"));}
         catch(IllegalArgumentException ignored){size=new Size(5,6,3.375f);}
     }
 
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){
-        var tag=super.getUpdateTag(registries);tag.remove("source");tag.remove("owner");return tag;
+        var tag=super.getUpdateTag(registries);tag.remove("source");return tag;
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
 }

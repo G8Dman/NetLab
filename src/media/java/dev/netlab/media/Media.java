@@ -38,7 +38,6 @@ public final class Media {
         for(String kind:MediaHardware.KINDS)RackDevices.INITIALIZERS.put(kind,MediaHardware::initialize);
         for(String kind:List.of(MediaHardware.HEADEND,MediaHardware.PBX))RackDevices.register(kind,DEVICES.get(kind));
         RackDevices.INSTALLED.add(i->{var r=MediaRef.of(i.host(),i.slot());if(r!=null&&MediaHardware.KINDS.contains(r.device().kind)){var s=r.state();if(s.owner.isEmpty())s.owner=i.player().getUUID().toString();r.changed(s);}});
-        RackDevices.GUARDS.add((p,h,b)->{var r=MediaRef.of(h,b);return r==null||!MediaHardware.KINDS.contains(r.device().kind)||r.state().owns(p.getUUID());});
         var console=new MediaConsole();for(String k:MediaHardware.KINDS)if(dev.netlab.core.DeviceKinds.console(k))ConsoleExtensions.HANDLERS.put(k,console);
         MemoryCards.APPLY.add(MediaState::physical);MemoryCards.PHYSICAL.add(MediaState::physical);TopologyExtensions.PUBLIC_STATE.add(MediaState::redact);
         dev.netlab.sputnik.InternetBridge.external=new MediaInternet();dev.netlab.sputnik.SputnikPackets.EXTRA_AUDIO=MediaAudio::browser;

@@ -13,6 +13,8 @@ import java.awt.*;
 import java.nio.*;
 import java.net.URI;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Isolated request context; CEF sends encrypted HTTPS via a loopback SOCKS tunnel into NetLab. */
@@ -35,9 +37,13 @@ public final class WebBrowser extends CefBrowserOsr {
         projection.set(enabled?image.get():null);
         if(enabled)invalidate(CefPaintElementType.PET_VIEW);
     }
-    public byte[] takeProjection() throws java.io.IOException {
+    public CompletableFuture<byte[]> encodeProjection() {
         var frame=projection.getAndSet(null);
-        return frame==null?null:dev.netlab.core.ProjectionFrame.encode(frame.bgra(),frame.w(),frame.h());
+        if(frame==null)return null;
+        return CompletableFuture.supplyAsync(()->{
+            try{return dev.netlab.core.ProjectionFrame.encode(frame.bgra(),frame.w(),frame.h());}
+            catch(java.io.IOException error){throw new CompletionException(error);}
+        });
     }
     @Override public void onPopupShow(CefBrowser b,boolean shown){popupShown=shown;}
     @Override public void onPopupSize(CefBrowser b,Rectangle rect){popupRect=rect;}

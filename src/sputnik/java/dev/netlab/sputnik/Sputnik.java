@@ -37,7 +37,6 @@ public final class Sputnik {
         for(String k:SputnikHardware.KINDS)RackDevices.INITIALIZERS.put(k,SputnikHardware::initialize);
         for(String k:List.of(SputnikHardware.HUB,SputnikHardware.GATEWAY))RackDevices.register(k,DEVICES.get(k));
         RackDevices.INSTALLED.add(i->{var ref=SputnikRef.of(i.host(),i.slot());if(ref!=null&&SputnikHardware.KINDS.contains(ref.device().kind)){var s=ref.state();if(s.owner.isEmpty())s.owner=i.player().getUUID().toString();ref.changed(s);SputnikChunks.register(ref.level(),ref.host().getBlockPos());}});
-        RackDevices.GUARDS.add((p,h,b)->{var ref=SputnikRef.of(h,b);return ref==null||!SputnikHardware.KINDS.contains(ref.device().kind)||ref.state().owns(p.getUUID());});
         var cli=new SputnikConsole();for(String k:SputnikHardware.KINDS)if(dev.netlab.core.DeviceKinds.console(k))ConsoleExtensions.HANDLERS.put(k,cli);
         MemoryCards.APPLY.add(SputnikState::physical);MemoryCards.PHYSICAL.add(SputnikState::physical);TopologyExtensions.PUBLIC_STATE.add(SputnikState::redact);TopologyExtensions.BUILD.add(SatelliteLinks::topology);TopologyExtensions.WITNESSES.add(SatelliteLinks::witness);
         FrontPanel.EXTRA_STATUS.add((h,b)->{var d=h.bayDevice(b);return d!=null&&SputnikHardware.KINDS.contains(d.kind)?(h.getLevel() instanceof net.minecraft.server.level.ServerLevel?SatelliteLinks.status(new SputnikRef(h,b,d)):SputnikState.get(d).network+" / "+SputnikState.get(d).satellite):"";});

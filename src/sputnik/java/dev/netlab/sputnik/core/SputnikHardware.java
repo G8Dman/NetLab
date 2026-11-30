@@ -21,7 +21,7 @@ public final class SputnikHardware {
         if(Set.of(DISH,VSAT).contains(d.kind)){port(d,"TX",d.kind.equals(DISH)?"sat_rf_tx":"coax_tx",1000,false);port(d,"RX",d.kind.equals(DISH)?"sat_rf_rx":"coax_rx",1000,false);return;}
         if(d.kind.equals(ODU)){port(d,"TX-IF","coax_tx",1000,false);port(d,"RX-IF","coax_rx",1000,false);port(d,"BUC-TX","sat_rf_tx",1000,false);port(d,"LNB-RX","sat_rf_rx",1000,false);port(d,"Console","console",0,true);return;}
         port(d,"GigabitEthernet0/0","copper",1000,false);port(d,"Console","console",0,true);
-        if(!d.kind.equals(GATEWAY)){port(d,"TX-IF","coax_tx",1000,false);port(d,"RX-IF","coax_rx",1000,false);port(d,"Satellite0/0","satellite",25,false);d.ports.get(4).ip=d.kind.equals(HUB)?"10.254.0.1":"";}
+        if(!d.kind.equals(GATEWAY)){port(d,"TX-IF","coax_tx",1000,false);port(d,"RX-IF","coax_rx",1000,false);port(d,"Satellite0/0","satellite",(int)SatelliteModel.DOWN_MBPS,false);d.ports.get(4).ip=d.kind.equals(HUB)?"10.254.0.1":"";}
     }
     public static boolean hubReady(Device d){return d.kind.equals(HUB)&&Hardware.powered(d)&&Hardware.ensure(d).modules.values().containsAll(MODULES);}
     /** Repair only the unmistakable generic-device fallback, on an unwired host. */

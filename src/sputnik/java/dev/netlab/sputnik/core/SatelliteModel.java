@@ -17,5 +17,5 @@ public final class SatelliteModel {
     }
     /** Two Ku carriers translated by the virtual GEO transponder by 2 GHz. */
     public static boolean carriers(int hubTx,int hubRx,int terminalTx,int terminalRx){return hubTx-terminalRx==2000&&terminalTx-hubRx==2000&&hubTx!=terminalTx&&hubTx>=13750&&hubTx<=14500&&terminalTx>=13750&&terminalTx<=14500;}
-    public static final double DOWN_MBPS=25,UP_MBPS=3,ONE_WAY_MS=375;
+    public static final double DOWN_MBPS=60,UP_MBPS=12,ONE_WAY_MS=250;
 }

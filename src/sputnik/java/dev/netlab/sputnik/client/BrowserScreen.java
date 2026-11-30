@@ -15,7 +15,7 @@ public final class BrowserScreen extends Screen {
     private BrowserSession session(){return BrowserSession.current;}
     public BrowserScreen(BlockPos pc,Screen parent){super(Component.literal("NetLab Sputnik / Browser"));this.pc=pc;this.parent=parent;}
     private Button button(String name,int x,int y,int w,Runnable f){return addRenderableWidget(Button.builder(Component.literal(name),b->f.run()).bounds(x,y,w,20).build());}
-    @Override protected void init(){if(session()==null||!session().pc.equals(pc)){if(session()!=null)session().close();BrowserSession.current=new BrowserSession(pc);}var s=session();if(s.browser!=null)s.browser.setWindowlessFrameRate(20);
+    @Override protected void init(){if(session()==null||!session().pc.equals(pc)){if(session()!=null)session().close();BrowserSession.current=new BrowserSession(pc);}var s=session();
         button("←",8,7,24,()->{if(s.browser!=null)s.browser.goBack();});button("→",36,7,24,()->{if(s.browser!=null)s.browser.goForward();});button("↻",64,7,24,()->{if(s.browser!=null)s.browser.reload();});
         address=addRenderableWidget(new EditBox(font,94,8,Math.max(60,width-218),18,Component.literal("Адрес сайта")));address.setMaxLength(2048);address.setValue(s.browser==null?"https://example.com":s.browser.address);
         button("Перейти",width-118,7,110,this::navigate);
@@ -39,6 +39,6 @@ public final class BrowserScreen extends Screen {
     @Override public boolean keyPressed(int key,int scan,int mods){if(key==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}if((address.isFocused()||gateway.isFocused())&&key==GLFW.GLFW_KEY_ENTER){navigate();return true;}if(pageFocused&&session().browser!=null){session().browser.key(key,scan,mods,true);return true;}return super.keyPressed(key,scan,mods);}
     @Override public boolean keyReleased(int key,int scan,int mods){if(pageFocused&&session()!=null&&session().browser!=null){session().browser.key(key,scan,mods,false);return true;}return super.keyReleased(key,scan,mods);}
     @Override public boolean charTyped(char ch,int mods){if(pageFocused&&session().browser!=null){session().browser.typed(ch,mods);return true;}return super.charTyped(ch,mods);}
-    @Override public void onClose(){if(session()!=null&&session().browser!=null){session().projection(false);session().browser.setFocus(false);session().browser.setWindowlessFrameRate(1);}minecraft.setScreen(null);}
+    @Override public void onClose(){if(session()!=null&&session().browser!=null)session().browser.setFocus(false);minecraft.setScreen(null);}
     @Override public boolean isPauseScreen(){return false;}
 }

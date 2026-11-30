@@ -6,7 +6,6 @@ import dev.netlab.core.*;
 import dev.netlab.mobile.core.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.*;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -44,7 +43,6 @@ public final class MobilePackets {
     }
     private static void sendPhone(ServerPlayer p,ItemStack phone,String status,boolean open){var out=new JsonObject();MobileItemStorage.reconcile(p,phone);String id=MobileItems.phoneId(phone);out.addProperty("kind","phone");out.addProperty("name","Cisco Pocket");out.addProperty("status",status);simState(out,MobileItems.sim(phone));PhoneDevices.publicState(p,phone,out);reception(p,out,p.position(),"phone:"+id);PacketDistributor.sendToPlayer(p,new State(BlockPos.ZERO,0,id,out.toString(),open));}
     public static void send(ServerPlayer p,MobileRef r,String status,boolean open){
-        if(!r.state().owns(p.getUUID())){p.displayClientMessage(Component.literal("Устройство принадлежит другому игроку"),true);return;}
         var s=r.state();var out=new JsonObject();out.addProperty("kind",r.device().kind);out.addProperty("name",r.device().hostname);out.addProperty("ip",r.ip());out.addProperty("core",s.coreAddress);out.addProperty("status",status);out.addProperty("memory",MemoryCards.status(r.device()));out.addProperty("power",Hardware.powered(r.device()));out.addProperty("paired",!s.stationKey.isEmpty());out.addProperty("subscribers",s.subscribers.entries.size());out.addProperty("radio",s.radioEnabled);out.addProperty("band",s.band);out.addProperty("channel",s.channel);out.addProperty("range",s.range);out.addProperty("bbuReady",MobileHardware.bbuReady(r.device()));simState(out,s.sim);
         if(r.device().kind.equals("pc"))reception(p,out,net.minecraft.world.phys.Vec3.atCenterOf(r.host().getBlockPos()),MobileService.key(r));
         if(r.host() instanceof MobileEntity m){out.addProperty("blank",m.blank.getCount());out.addProperty("output",!m.output.isEmpty());out.addProperty("pending",m.pending!=null);out.addProperty("issuing",m.issuing);if(status.isBlank())out.addProperty("status",m.last);}
@@ -55,7 +53,7 @@ public final class MobilePackets {
         if(!req.phone.isEmpty()){for(var item:List.of(p.getMainHandItem(),p.getOffhandItem())){if(item.is(Mobile.PHONE.get()))MobileItemStorage.reconcile(p,item);if(item.is(Mobile.PHONE.get())&&MobileItems.privateTag(item).getString("phoneId").equals(req.phone)){
             String status="";try{if(!req.action.equals("refresh")&&!p.mayBuild())throw new IllegalArgumentException("Нет доступа к изменению телефона");switch(req.action){case "moduleInstall"->PhoneDevices.install(p,item,req.value);case "moduleEject"->PhoneDevices.eject(p,item,req.value);case "ping","packet"->PhoneDevices.diagnose(p,item,req.action,req.value);case "refresh"->MobileService.phone(p,item);case "insert"->{if(MobileItems.sim(item)!=null)throw new IllegalArgumentException("SIM уже установлена");var found=find(p,x->x.is(Mobile.SIM.get())&&MobileItems.sim(x)!=null);MobileItems.setPhoneSim(item,MobileItems.sim(found));found.shrink(1);dev.netlab.api.LearningEvents.emit(p,"mobile.sim.insert",PhoneDevices.prepare(p,item),0);MobileService.phone(p,item);}case "eject"->{var sim=MobileItems.sim(item);if(sim==null)throw new IllegalArgumentException("Нет SIM");MobileService.forget(p.serverLevel(),"phone:"+req.phone);MobileItems.setPhoneSim(item,null);give(p,MobileItems.sim(sim));}default->throw new IllegalArgumentException("Неизвестное действие");}}catch(RuntimeException e){status=e.getMessage()==null?"Некорректный запрос телефона":e.getMessage();}sendPhone(p,item,status,false);return;}}return;}
         if(req.bay<0||req.bay>=dev.netlab.core.RackLayout.BAY_COUNT||!p.serverLevel().hasChunkAt(req.pos)||p.distanceToSqr(req.pos.getCenter())>64||!(p.serverLevel().getBlockEntity(req.pos) instanceof DeviceEntity host))return;
-        var r=MobileRef.of(host,req.bay);if(r==null||!r.state().owns(p.getUUID())||!(r.device().kind.startsWith("mobile_")||MobileHardware.modem(r.device())))return;
+        var r=MobileRef.of(host,req.bay);if(r==null||!(r.device().kind.startsWith("mobile_")||MobileHardware.modem(r.device())))return;
         if(!req.action.equals("refresh")&&!p.mayBuild())return;String status="";
         try{var s=r.state();if(s.owner.isEmpty())s.owner=p.getUUID().toString();
             switch(req.action){

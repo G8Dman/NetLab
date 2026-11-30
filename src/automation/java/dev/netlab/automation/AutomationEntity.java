@@ -18,7 +18,6 @@ public final class AutomationEntity extends DeviceEntity {
     public record Rule(String source,String destination,String item,int minimum,int batch){}
     public AutomationEntity(BlockPos p,BlockState s){super(Automation.ENTITY.get(),p,s);device.hostname=s.getBlock()==Automation.INTERFACE.get()?"Multiinterface":s.getBlock()==Automation.SERVER.get()?"ManagementServer":"PacketAnalyzer";}
     public String ip(){return device.ports.getFirst().ip;}
-    public boolean owns(UUID player){return owner==null||owner.equals(player);}
     public boolean managedBy(AutomationEntity server){return device.kind.equals("endpoint")&&!manager.isBlank()&&manager.equals(server.ip())&&owner!=null&&owner.equals(server.owner);}
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider regs){
         var app=AutomationNode.of(this,0);if(app!=null)app.persist();

@@ -47,7 +47,7 @@ public final class Automation {
         dev.netlab.NetLab.EXTRA_MODULE_ITEMS.add(PHONE_MANAGER);
         dev.netlab.api.PortableHosts.BINDERS.put("automation",(player,host,bay)->{
             var node=AutomationNode.of(host,bay);
-            if(!player.mayBuild()||node==null||!node.device.kind.equals("server")||!node.owns(player.getUUID()))throw new IllegalArgumentException("Нажми модулем по своему серверу автоматики");
+            if(!player.mayBuild()||node==null||!node.device.kind.equals("server"))throw new IllegalArgumentException("Нажми модулем по серверу автоматики");
             if(node.passwordHash.isBlank()||node.ip().isBlank())throw new IllegalArgumentException("Сначала настрой IP и management password на сервере");
             return new dev.netlab.core.HandsetConfiguration.Binding(node.device.identity,node.ip(),player.serverLevel().dimension().location().toString());
         });
@@ -63,7 +63,6 @@ public final class Automation {
         dev.netlab.api.RackDevices.INSTALLED.add(i->{var a=AutomationNode.of(i.host(),i.slot());if(a!=null){if(a.owner==null)a.owner=i.player().getUUID();a.changed();}});
         var console=new AutomationConsole();for(String kind:java.util.List.of("server","endpoint","sniffer"))dev.netlab.api.ConsoleExtensions.HANDLERS.put(kind,console);
         dev.netlab.MemoryCards.APPLY.add(AutomationNode::applyMemory);
-        dev.netlab.api.RackDevices.GUARDS.add((player,host,slot)->{var a=AutomationNode.of(host,slot);return a==null||a.owns(player.getUUID());});
         BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);
         bus.addListener(AutomationPackets::register);bus.addListener(ManagementPackets::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(AutomationPrograms::tick);

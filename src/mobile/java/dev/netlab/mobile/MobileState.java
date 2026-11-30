@@ -19,7 +19,6 @@ public final class MobileState {
     public SubscriberRegistry subscribers=new SubscriberRegistry();
     public static MobileState get(Device d){return d.extensions.containsKey(KEY)?JSON.fromJson(d.extensions.get(KEY),MobileState.class):new MobileState();}
     public void save(Device d){d.extensions.put(KEY,JSON.toJson(this));}
-    public boolean owns(java.util.UUID player){return owner.isEmpty()||owner.equals(player.toString());}
     public static void physical(Device next,Device previous){if(!previous.extensions.containsKey(KEY))return;var old=get(previous);var state=get(next);state.owner=old.owner;state.save(next);}
     public static void redact(Device d){if(!d.extensions.containsKey(KEY))return;var s=get(d);var out=new JsonObject();out.addProperty("owner",s.owner);out.addProperty("operatorName",s.operatorName);out.addProperty("plmn",s.plmn);d.extensions.put(KEY,out.toString());}
 }

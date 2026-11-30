@@ -59,7 +59,6 @@ public final class TelevisionControls extends Item {
         boolean shift=player.isShiftKeyDown();
         if(!player.mayBuild())throw new IllegalArgumentException("Нет прав управления IPTV");
         if(shift&&!television){
-            if(!target.state().owns(player.getUUID()))throw new IllegalArgumentException("Настрой свою IPTV-приставку");
             pair(remote,target.device());
             return "Пульт привязан к приставке";
         }
@@ -68,10 +67,8 @@ public final class TelevisionControls extends Item {
         if(receiver==null||!receiver.device().kind.equals(MediaHardware.STB))throw new IllegalArgumentException("Подключи приставку по HDMI");
         if(!pairedWith(remote,receiver.device()))throw new IllegalArgumentException("Пульт привязан к другой приставке");
         var state=receiver.state();
-        if(!state.owns(player.getUUID()))throw new IllegalArgumentException("Настрой свою IPTV-приставку");
         if(shift){
             var settings=target.state();
-            if(!settings.owns(player.getUUID()))throw new IllegalArgumentException("Телевизор принадлежит другому игроку");
             String message=TelevisionBlock.togglePower(settings);
             target.changed(settings);
             return message;
