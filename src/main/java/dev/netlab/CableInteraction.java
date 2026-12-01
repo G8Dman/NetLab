@@ -41,6 +41,8 @@ public final class CableInteraction {
         if(device==null)return false;
         if(player.level().isClientSide)return true;
         if(!player.mayBuild())return true;
+        if(player instanceof net.minecraft.server.level.ServerPlayer server
+                && !dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(server,device.getBlockPos()))return true;
         var peer=device.links.get(port);int color=peer.color();String name=peer.name();
         if(stack.getItem() instanceof DyeItem dye)color=dye.getDyeColor().getTextureDiffuseColor();
         else {

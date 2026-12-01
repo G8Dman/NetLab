@@ -23,6 +23,12 @@ public final class NetLab {
     public static final String ID="netlab";
     public static final DeferredRegister.Blocks BLOCKS=DeferredRegister.createBlocks(ID);
     public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
+    public static final DeferredItem<dev.netlab.cyberarena.ArenaRegionWand> CTF_REGION_WAND=ITEMS.register(
+            "cyber_arena_wand",()->new dev.netlab.cyberarena.ArenaRegionWand(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<dev.netlab.cyberarena.ArenaBagItem> CTF_BAG=ITEMS.register(
+            "cyber_arena_bag",()->new dev.netlab.cyberarena.ArenaBagItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<dev.netlab.cyberarena.ArenaMultiCableItem> CTF_MULTICABLE=ITEMS.register(
+            "cyber_arena_multicable",()->new dev.netlab.cyberarena.ArenaMultiCableItem(new Item.Properties()));
     public static final DeferredRegister<BlockEntityType<?>> BES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,ID);
     public static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,ID);
     public static final DeferredHolder<ArmorMaterial,ArmorMaterial> GOGGLES_MATERIAL=MATERIALS.register("diagnostic_goggles",()->new ArmorMaterial(java.util.Map.of(ArmorItem.Type.HELMET,0),0,net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,()->net.minecraft.world.item.crafting.Ingredient.of(Items.GLASS),java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID,"diagnostic_goggles"))),0,0));
@@ -129,6 +135,17 @@ public final class NetLab {
         TABS.register(EQUIPMENT_TAB.location().getPath(),()->CreativeModeTab.builder().title(Component.literal("NetLab"))
             .icon(()->ROUTER.get().asItem().getDefaultInstance()).displayItems((parameters,output)->creativeItems(output)).build());
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Demo::register);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaMapCommands::register);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaMapCommands::logout);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaMapCommands::playerTick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaRegionWand::leftClick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaMatchCommands::register);
+        dev.netlab.cyberarena.ArenaMatchEvents.register(net.neoforged.neoforge.common.NeoForge.EVENT_BUS);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaWeb::started);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, dev.netlab.cyberarena.ArenaWeb::tick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaWeb::stopped);
+        dev.netlab.api.RackDevices.GUARDS.add((player, host, slot) ->
+                dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(player, host.getBlockPos()));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CableInteraction::onBlock);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CableInteraction::onAir);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(NetworkServices::tick);

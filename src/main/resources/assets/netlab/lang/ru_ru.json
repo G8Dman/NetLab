@@ -31,5 +31,6 @@
   "block.netlab.projector": "Проектор",
   "item.netlab.module_nl_packet_analyzer": "Анализатор пакетов — NL-PACKET-ANALYZER",
   "itemGroup.netlab.section.equipment": "Техника",
-  "itemGroup.netlab.section.modules": "Модули"
+  "itemGroup.netlab.section.modules": "Модули",
+  "item.netlab.cyber_arena_wand": "Топор разметки Cyber Arena"
 }

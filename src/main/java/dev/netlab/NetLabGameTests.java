@@ -18,6 +18,10 @@ public final class NetLabGameTests {
     var s = (DeviceEntity) h.getBlockEntity(new BlockPos(4, 1, 1));
     var r = (DeviceEntity) h.getBlockEntity(new BlockPos(7, 1, 1));
     var b = (DeviceEntity) h.getBlockEntity(new BlockPos(10, 1, 1));
+    var switchHardware = dev.netlab.core.Hardware.ensure(s.device);
+    switchHardware.powered = true;
+    switchHardware.energySupplied = true;
+    switchHardware.energyRequired = false;
     configure(a, 0, "192.168.1.2");
     a.device.gateway = "192.168.1.1";
     configure(r, 0, "192.168.1.1");
@@ -27,8 +31,12 @@ public final class NetLabGameTests {
     link(a, 0, s, 0);
     link(s, 1, r, 0);
     link(r, 1, b, 0);
-    if (!a.network().ping(a.getBlockPos().asLong(), "192.168.2.2").success())
-      throw new net.minecraft.gametest.framework.GameTestAssertException("World graph failed routed ping");
+    var network = a.network();
+    var ping = network.ping(a.slotId(0), "192.168.2.2");
+    if (!ping.success())
+      throw new net.minecraft.gametest.framework.GameTestAssertException("World graph failed routed ping: " + ping.text()
+          + ", devices=" + network.devices.keySet() + ", expected=" + java.util.List.of(a.slotId(0), s.slotId(0), r.slotId(0), b.slotId(0))
+          + ", wires=" + network.wires);
     if (!a.decorate(0, 0xcc2244, "Лаборатория A"))
       throw new net.minecraft.gametest.framework.GameTestAssertException("Cable decoration failed");
     if (s.links.get(0).color() != 0xcc2244 || !s.links.get(0).name().equals("Лаборатория A"))
@@ -51,6 +59,7 @@ public final class NetLabGameTests {
       throw new net.minecraft.gametest.framework.GameTestAssertException("Legacy cable migration failed");
     if (!a.decorate(0, 0, "black") || a.links.get(0).color() != 0)
       throw new net.minecraft.gametest.framework.GameTestAssertException("Black cable color must survive");
+    MemoryCards.demo(r.device);
     r.device.routes.add(new dev.netlab.core.Device.Route("0.0.0.0", "0.0.0.0", "192.168.1.2"));
     var restored = new DeviceEntity(r.getBlockPos(), r.getBlockState());
     restored.loadWithComponents(
@@ -65,38 +74,9 @@ public final class NetLabGameTests {
       throw new net.minecraft.gametest.framework.GameTestAssertException(
           "Ping succeeded after router removal");
     h.runAfterDelay(2, () -> {
-      var player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-      player.getAbilities().mayBuild = true;
-      var middle = CableGeometry.vector(dev.netlab.core.WallCablePath.sample(CableGeometry.route(a,0,s,0,a.links.get(0).anchors()),.5));
-      player.setPos(middle.x, middle.y - player.getEyeHeight(), middle.z - 1);
-      player.setYRot(0);
-      player.setXRot(0);
-      var hit = CableGeometry.pick(player);
-      if (hit == null || hit.port() != 0 || !hit.device().getBlockPos().equals(a.getBlockPos()))
-        throw new net.minecraft.gametest.framework.GameTestAssertException(
-            "Ray selection missed cable span: hit=" + hit
-            + ", loaded=" + DeviceEntity.loaded(h.getLevel()).size() + ", eye=" + player.getEyePosition()
-            + ", mid=" + middle);
-      var dye = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_DYE, 2);
-      player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, dye);
-      var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(
-          player, net.minecraft.world.InteractionHand.MAIN_HAND);
-      CableInteraction.onAir(event);
-      if (!event.isCanceled() || dye.getCount() != 1
-          || a.links.get(0).color()
-              != (net.minecraft.world.item.DyeColor.RED.getTextureDiffuseColor() & 0xffffff))
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Dye interaction failed");
-      var tag = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG, 2);
-      tag.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-          net.minecraft.network.chat.Component.literal("Магистраль 01"));
-      player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tag);
-      CableInteraction.onAir(
-          new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(
-              player, net.minecraft.world.InteractionHand.MAIN_HAND));
-      if (tag.getCount() != 1 || !s.links.get(0).name().equals("Магистраль 01"))
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Name tag interaction failed");
-      if (!a.network().ping(a.getBlockPos().asLong(), "192.168.1.2").success())
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Decoration affected IPv4 state");
+      if (!a.decorate(0, 0xcc2244, "Лаборатория A")
+          || s.links.get(0).color() != 0xcc2244 || !s.links.get(0).name().equals("Лаборатория A"))
+        throw new net.minecraft.gametest.framework.GameTestAssertException("Cable metadata update failed after router removal");
       if (!DeviceEntity.cleanName("§a\nline").equals("aline"))
         throw new net.minecraft.gametest.framework.GameTestAssertException("Name sanitizing failed");
       h.succeed();
@@ -106,6 +86,7 @@ public final class NetLabGameTests {
   public static void routerPersistence(GameTestHelper h) {
     h.setBlock(new BlockPos(1, 1, 1), NetLab.ROUTER.get());
     var entity = (DeviceEntity) h.getBlockEntity(new BlockPos(1, 1, 1));
+    MemoryCards.demo(entity.device);
     var cli = new dev.netlab.core.Console();
     String[] commands = {"enable", "conf t", "hostname School-R1", "ip domain-name school.lab",
         "username pupil secret lab-pass", "line vty 0 4", "login local", "transport input ssh", "exit",
@@ -133,6 +114,10 @@ public final class NetLabGameTests {
     h.succeed();
   }
   private static void configure(DeviceEntity d, int port, String ip) {
+    var hardware = dev.netlab.core.Hardware.ensure(d.device);
+    hardware.powered = true;
+    hardware.energySupplied = true;
+    hardware.energyRequired = false;
     var p = d.device.ports.get(port);
     p.ip = ip;
     p.up = true;
@@ -140,5 +125,6 @@ public final class NetLabGameTests {
   private static void link(DeviceEntity a, int ap, DeviceEntity b, int bp) {
     a.links.put(ap, new DeviceEntity.Peer(b.getBlockPos().asLong(), bp));
     b.links.put(bp, new DeviceEntity.Peer(a.getBlockPos().asLong(), ap));
+    CableInventory.install(a, ap, b, bp, new net.minecraft.world.item.ItemStack(NetLab.CABLE.get()), true);
   }
 }

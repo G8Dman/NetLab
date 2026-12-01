@@ -12,9 +12,11 @@ public final class ConsoleCommands {
     private static String limit(String text){return text.length()>145000?text.substring(0,145000)+"\n% Output truncated":text;}
     public static void handle(ServerPlayer p,Packets.Command msg){
         if(PortableTerminals.handle(p,msg))return;
+        if(!dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(p,msg.pos()))return;
         var l=p.serverLevel();if(msg.command().length()>256||p.distanceToSqr(msg.pos().getX()+.5,msg.pos().getY()+.5,msg.pos().getZ()+.5)>64||!l.hasChunkAt(msg.pos())||!(l.getBlockEntity(msg.pos()) instanceof DeviceEntity pc)||!pc.device.kind.equals("pc"))return;
         if(msg.command().equals("__terminal")){
             var check=ConsoleAccess.inspect(pc,p.getUUID(),true);var target=check.target();if(target==null){TerminalHistory.unavailable(p,pc,check.problem());return;}
+            if(!dev.netlab.api.RackDevices.allowed(p,target.entity(),target.bay())){TerminalHistory.unavailable(p,pc,"Устройство защищено");return;}
             var store=TerminalHistory.get(l);TerminalHistory.Entry e;try{e=store.entry(pc,target,p.getUUID());}catch(IllegalArgumentException error){TerminalHistory.error(p,pc,error.getMessage(),true);return;}var network=pc.network();
             var extension=dev.netlab.api.ConsoleExtensions.HANDLERS.get(target.device().kind);
             String banner=extension!=null?extension.open(new dev.netlab.api.ConsoleExtensions.Context(p,target,network)):target.device().kind.equals("traffic")?TrafficControllers.open(l,network,target.id(),target.cli()):target.cli().open(target.device())+"\n"+prompt(target);
@@ -26,6 +28,7 @@ public final class ConsoleCommands {
         if(!msg.token().isEmpty()){
             var check=ConsoleAccess.inspect(pc,p.getUUID(),false);var target=check.target();
             if(target==null){PacketDistributor.sendToPlayer(p,new TerminalPackets.Data(msg.pos(),msg.token(),check.problem(),"[]",false,false,false,false));return;}
+            if(!dev.netlab.api.RackDevices.allowed(p,target.entity(),target.bay()))return;
             var store=TerminalHistory.get(l);var e=store.entry(pc,target,p.getUUID());if(!e.token.equals(msg.token()))return;
             if(e.busy){TerminalHistory.send(p,pc,e,"",false,false,true);return;}
             long request=e.beginRequest();

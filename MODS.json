@@ -9,10 +9,10 @@
   "mods": [
     {
       "id": "netlab",
-      "version": "1.1.0",
-      "file": "mods/netlab-1.1.0.jar",
-      "bytes": 2049669,
-      "sha256": "f90ad6bb44ac9df99b75df43bc45232236f8a0d1bbd92c9879e7d980aa00b213"
+      "version": "1.2.0",
+      "file": "mods/netlab-1.2.0.jar",
+      "bytes": 2175187,
+      "sha256": "a647c31386d7cd6bf20c0b15888b3a03cf0105e2f1b064709f6225f9ffbe447c"
     }
   ],
   "external_dependencies": [

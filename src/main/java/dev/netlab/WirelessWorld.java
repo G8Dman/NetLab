@@ -33,7 +33,10 @@ public final class WirelessWorld {
             if(id<peer.pos()||id==peer.pos()&&entry.getKey()<peer.port())
                 n.wires.add(new Network.Wire(new Network.Endpoint(e.slotId(entry.getKey()/128),entry.getKey()%128),new Network.Endpoint(other.slotId(peer.port()/128),peer.port()%128),dev.netlab.core.WallCablePath.length(CableGeometry.route(e,entry.getKey(),other,peer.port(),peer.anchors())),peer.cable()));
         }
-        Wireless.rebuild(n,positions);if(level instanceof net.minecraft.server.level.ServerLevel server)Simulation.bind(server,n);if(extensions)for(var hook:dev.netlab.api.TopologyExtensions.BUILD)hook.accept(level,n);return n;
+        Wireless.rebuild(n,positions);if(level instanceof net.minecraft.server.level.ServerLevel server)Simulation.bind(server,n);if(extensions)for(var hook:dev.netlab.api.TopologyExtensions.BUILD)hook.accept(level,n);
+        if(level instanceof net.minecraft.server.level.ServerLevel server)
+            dev.netlab.cyberarena.ArenaMatchEvents.isolate(server,n,id->RackAddress.decode(level,id).pos());
+        return n;
     }
     public static Map<Long,Wireless.Position> positions(Level level){var out=new HashMap<Long,Wireless.Position>();for(var e:DeviceEntity.loaded(level)){
         var p=e.getBlockPos();var point=new Wireless.Position(p.getX(),p.getY(),p.getZ());

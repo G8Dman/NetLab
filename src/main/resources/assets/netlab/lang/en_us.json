@@ -31,5 +31,6 @@
   "block.netlab.projector": "Projector",
   "item.netlab.module_nl_packet_analyzer": "Packet Analyzer — NL-PACKET-ANALYZER",
   "itemGroup.netlab.section.equipment": "Equipment",
-  "itemGroup.netlab.section.modules": "Modules"
+  "itemGroup.netlab.section.modules": "Modules",
+  "item.netlab.cyber_arena_wand": "CTF Region Wand"
 }

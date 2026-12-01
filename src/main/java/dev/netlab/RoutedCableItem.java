@@ -16,7 +16,7 @@ import java.util.*;
 
 /** One interaction and preview implementation for every physical cable. */
 public abstract class RoutedCableItem extends Item {
-    protected record Connection(boolean success,String message){}
+    protected record Connection(boolean success,String message){public Connection{}}
     private record Pending(ResourceKey<Level> level,BlockPos pos,int port,String identity,List<WallCablePath.Point> anchors,long touched,int axis,boolean assisted){}
     private final Map<UUID,Pending> pending=new HashMap<>();
     protected RoutedCableItem(Properties properties){super(properties.stacksTo(64));}
@@ -29,6 +29,9 @@ public abstract class RoutedCableItem extends Item {
     protected boolean assisted(DeviceEntity host,BlockHitResult hit){return false;}
     protected Connection connect(DeviceEntity a,int ap,DeviceEntity b,int bp,List<WallCablePath.Point> anchors,boolean assisted){
         return connect(a,ap,b,bp,anchors);
+    }
+    protected Connection connect(DeviceEntity a,int ap,DeviceEntity b,int bp,List<WallCablePath.Point> anchors,boolean assisted,ItemStack stack){
+        return connect(a,ap,b,bp,anchors,assisted);
     }
     protected List<WallCablePath.Point> aimedPath(ServerPlayer player,DeviceEntity start,int port,List<WallCablePath.Point> anchors,boolean assisted){
         return null;
@@ -105,10 +108,10 @@ public abstract class RoutedCableItem extends Item {
         }
         var start=source(level,first);
         if(start==null){clear(player.getUUID());message(player,"Начальный разъём выгружен, заменён или занят. Начни маршрут заново.");return InteractionResult.CONSUME;}
-        var result=connect(start,first.port,h,port,first.anchors,first.assisted||assisted(h,hit));if(result.success){CableInventory.install(start,first.port,h,port,context.getItemInHand(),player.isCreative());if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!player.isCreative(),"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);clear(player.getUUID());}message(player,result.message);
+        var result=connect(start,first.port,h,port,first.anchors,first.assisted||assisted(h,hit),context.getItemInHand());if(result.success){CableInventory.install(start,first.port,h,port,context.getItemInHand(),player.isCreative());if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!player.isCreative(),"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);clear(player.getUUID());}message(player,result.message);
         return InteractionResult.CONSUME;
     }
-    @Override public final InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){
         if(!level.isClientSide){if(player.isShiftKeyDown()){clear(player.getUUID());message(player,"Прокладка отменена.");}else message(player,"ПКМ: порт → крепления на стенах → порт. Shift+ПКМ: отмена или отключение порта.");}
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
     }

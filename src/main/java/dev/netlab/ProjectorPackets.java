@@ -75,6 +75,7 @@ public final class ProjectorPackets {
     }
 
     private static void change(ServerPlayer player,Change message){
+        if(!dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(player,message.pos()))return;
         var projector=nearby(player,message.pos(),8);
         if(projector==null||!projector.canEdit(player))return;
         ProjectorEntity.Size size;
@@ -101,6 +102,7 @@ public final class ProjectorPackets {
                 String accepted=digest,problem=cleanError(failure);
                 server.execute(()->{
                     if(!level.hasChunkAt(message.pos())||level.getBlockEntity(message.pos())!=projector||!projector.complete(operation))return;
+                    if(!dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(player,level,message.pos()))return;
                     if(!accepted.isEmpty())projector.apply(source,accepted,size);
                     if(!player.hasDisconnected()&&player.serverLevel()==level&&nearby(player,message.pos(),8)==projector&&projector.canEdit(player))
                         status(player,projector,false,accepted.isEmpty()?problem:"Изображение загружено");
