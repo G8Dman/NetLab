@@ -21,14 +21,39 @@ public final class CableInventory extends SavedData {
     public CableLedger ledger=new CableLedger();
     private static CableInventory get(ServerLevel level){return level.getDataStorage().computeIfAbsent(new Factory<>(CableInventory::new,(tag,regs)->{var data=new CableInventory();if(tag.contains("ledger"))data.ledger=JSON.fromJson(StoredJson.get(tag,"ledger"),CableLedger.class);return data;}),"netlab_cable_inventory");}
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){StoredJson.put(tag,"ledger",JSON.toJson(ledger));return tag;}
+    public static String snapshotArena(ServerLevel level, java.util.function.Predicate<BlockPos> contains) {
+        var snapshot = new CableLedger();
+        get(level).ledger.cables.forEach((id, cable) -> {
+            if (inside(cable, contains)) snapshot.cables.put(id, cable);
+        });
+        return JSON.toJson(snapshot);
+    }
+
+    public static void restoreArena(ServerLevel level, java.util.function.Predicate<BlockPos> contains, String snapshot) {
+        var restored = JSON.fromJson(snapshot, CableLedger.class);
+        var inventory = get(level);
+        inventory.ledger.cables.values().removeIf(cable -> inside(cable, contains));
+        inventory.ledger.cables.putAll(restored.cables);
+        inventory.setDirty();
+    }
+
+    private static boolean inside(CableLedger.Cable cable, java.util.function.Predicate<BlockPos> contains) {
+        return cable.ends.stream().allMatch(end -> contains.test(BlockPos.of(end.position())));
+    }
     public static CableLedger.End end(DeviceEntity host,int port,boolean power){return new CableLedger.End(host.getBlockPos().asLong(),port,power);}
     private static String token(CableLedger.End local,CableLedger.End remote,String circuit){return circuit.isBlank()?CableLedger.legacy(local,remote):circuit;}
     public static void install(DeviceEntity a,int ap,DeviceEntity b,int bp,ItemStack stack,boolean creative){
-        if(!(a.getLevel() instanceof ServerLevel level))throw new IllegalStateException("Cable placement requires a server level");var data=get(level);install(data.ledger,a,ap,b,bp,stack,creative);data.setDirty();
+        install(a,ap,b,bp,stack,creative,stack.getItem() instanceof PowerCableItem);
+    }
+    static void install(DeviceEntity a,int ap,DeviceEntity b,int bp,ItemStack stack,boolean creative,boolean power){
+        if(!(a.getLevel() instanceof ServerLevel level))throw new IllegalStateException("Cable placement requires a server level");var data=get(level);install(data.ledger,a,ap,b,bp,stack,creative,power);data.setDirty();
     }
     /** Shared with the standalone fixture; called only after connect reports a successful new link. */
     public static void install(CableLedger ledger,DeviceEntity a,int ap,DeviceEntity b,int bp,ItemStack stack,boolean creative){
-        if(!(stack.getItem() instanceof RoutedCableItem)||stack.isEmpty())throw new IllegalArgumentException("Нужен кабель в руке");boolean power=stack.getItem() instanceof PowerCableItem;
+        install(ledger,a,ap,b,bp,stack,creative,stack.getItem() instanceof PowerCableItem);
+    }
+    private static void install(CableLedger ledger,DeviceEntity a,int ap,DeviceEntity b,int bp,ItemStack stack,boolean creative,boolean power){
+        if(!(stack.getItem() instanceof RoutedCableItem)||stack.isEmpty())throw new IllegalArgumentException("Нужен кабель в руке");
         if(power){var x=a.powerLinks.get(ap);var y=b.powerLinks.get(bp);if(x==null||y==null||x.pos()!=b.getBlockPos().asLong()||x.port()!=bp||y.pos()!=a.getBlockPos().asLong()||y.port()!=ap||!x.circuit().isBlank()||!y.circuit().isBlank())throw new IllegalArgumentException("Соединение уже изменилось");
             String circuit=ledger.install(end(a,ap,true),end(b,bp,true),BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),!creative);
             a.powerLinks.put(ap,new PowerSystem.Peer(x.pos(),x.port(),x.localId(),x.remoteId(),x.surface(),x.anchors(),circuit,x.assisted()));

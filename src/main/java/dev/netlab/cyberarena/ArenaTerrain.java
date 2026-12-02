@@ -428,7 +428,11 @@ public final class ArenaTerrain {
                     entry.putInt("x", x); entry.putInt("y", y); entry.putInt("z", z);
                     entry.put("state", NbtUtils.writeBlockState(level.getBlockState(pos)));
                     BlockEntity blockEntity = level.getBlockEntity(pos);
-                    if (blockEntity != null) entry.put("blockEntity", blockEntity.saveWithFullMetadata(level.registryAccess()));
+                    if (blockEntity instanceof dev.netlab.DeviceEntity device) {
+                        entry.put("blockEntity", device.saveArenaSnapshot(level.registryAccess()));
+                    } else if (blockEntity != null) {
+                        entry.put("blockEntity", blockEntity.saveWithFullMetadata(level.registryAccess()));
+                    }
                     entries.add(entry);
                 }
             }

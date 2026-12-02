@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetLab · Cyber Arena</title>
+  <link rel="stylesheet" href="/arena.css">
+  <script defer src="/arena.js"></script>
+</head>
+<body>
+  <header>
+    <div><h1>Cyber Arena</h1><p id="match"></p></div>
+    <div><p id="access" role="status">Подключение…</p><p id="team"></p></div>
+  </header>
+  <main>
+    <section class="panel admin-controls" id="admin-controls" hidden>
+      <h2>Управление матчем</h2>
+      <div class="controls">
+        <button type="button" id="admin-start">Старт</button>
+        <button type="button" id="admin-pause">Пауза</button>
+        <button type="button" id="admin-resume">Продолжить</button>
+        <button type="button" id="admin-next">Следующий этап</button>
+        <button type="button" id="admin-stop">Остановить</button>
+        <button type="button" id="admin-reset">Сбросить</button>
+        <button type="button" id="admin-export">Выгрузить на сервер</button>
+      </div>
+      <form id="forfeit-form" class="location-form" hidden>
+        <label>Техническое поражение <select id="forfeit-team" required></select></label>
+        <button>Назначить</button>
+      </form>
+      <p id="admin-result" role="status"></p>
+      <section id="setup" class="setup" hidden>
+        <h2>Настройка матча</h2>
+        <div class="setup-grid">
+          <label>Арена <select id="setup-arena"></select></label>
+          <form id="create-arena"><label>Название матча <input id="new-arena" required maxlength="32"></label><button>Создать</button></form>
+        </div>
+        <div id="setup-lobby" hidden>
+        <div class="setup-grid">
+          <section><h3>Команды</h3><div id="team-list"></div><form id="create-team"><label>Новая команда <input id="new-team" required maxlength="32"></label><button>Добавить команду</button></form></section>
+          <section><h3>Игроки без команды</h3><div id="player-list"></div></section>
+        </div>
+        <section><h3>Параметры матча</h3><form id="rules-form" class="rule-grid"></form></section>
+        <section><h3>Оборудование</h3><div id="equipment-list" class="equipment-list"></div></section>
+        <section><h3>Игровые точки</h3><div id="locations-list"></div>
+          <form id="location-form" class="location-form">
+            <label>Действие <select name="kind"><option value="spawn">Точка появления</option><option value="station">Станция</option></select></label>
+            <label>Команда <select name="team" id="location-team"></select></label>
+            <label>Роль станции <select name="role"><option>access</option><option>service</option><option>submit</option><option>central</option></select></label>
+            <label>X <input name="x" type="number" step="1" required></label><label>Y <input name="y" type="number" step="1" required></label><label>Z <input name="z" type="number" step="1" required></label>
+            <button>Назначить блок</button>
+          </form>
+          <form id="central-ip-form" class="location-form"><label>Команда <select name="team" id="ip-team"></select></label><label>IP <input name="address" required></label><label>Маска <input name="mask" required></label><label>Шлюз <input name="gateway" placeholder="Необязательно"></label><button>Задать IP центра</button></form>
+        </section>
+        <section><h3>Запрещённое оборудование</h3><ul id="denied-list"></ul></section>
+        </div>
+        <p id="setup-result" role="status"></p>
+      </section>
+    </section>
+    <div class="summary">
+      <div><span>Фаза</span><strong id="phase">—</strong></div>
+      <div><span>Время</span><strong id="time">—</strong></div>
+      <div><span>Счёт, доступность и флаги</span><ul id="scores"></ul></div>
+    </div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2 id="view-title">Карта арены</h2>
+        <div class="controls">
+          <button type="button" id="view-switch" hidden>Топология</button>
+          <button type="button" id="zoom-out" aria-label="Уменьшить">−</button>
+          <button type="button" id="zoom-in" aria-label="Увеличить">+</button>
+          <button type="button" id="reset">Вписать</button>
+          <button type="button" id="fullscreen">Полный экран</button>
+        </div>
+      </div>
+      <div class="controls layers" id="layers" hidden>
+        <label><input id="players" type="checkbox" checked>Игроки</label>
+        <label><input id="devices" type="checkbox" checked>Устройства</label>
+        <label><input id="links" type="checkbox" checked>Кабели</label>
+        <label><input id="wireless" type="checkbox" checked>Wi-Fi</label>
+        <label><input id="traffic" type="checkbox" checked>Трафик</label>
+        <label><input id="traffic-pause" type="checkbox">Пауза трафика</label>
+        <label>Шифрование <select id="traffic-kind"><option value="">Любое</option><option value="encrypted">Только зашифрованный</option><option value="cleartext">Только открытый</option></select></label>
+        <label>Высота <select id="level"><option value="">Все</option></select></label>
+      </div>
+      <canvas id="map" aria-label="Карта арены"></canvas>
+      <p class="hint" id="map-hint">Колесо меняет масштаб, перетаскивание двигает карту.</p>
+    </section>
+    <section class="panel" id="video-panel">
+      <div class="toolbar"><div><h2>Видео матча</h2><p class="hint">Только изображение. Звук и запись не используются.</p></div>
+        <div class="controls"><button type="button" id="video-view">Открыть видео</button><button type="button" id="obs-view">Режим трансляции</button></div>
+      </div>
+      <div id="video-content" hidden>
+        <div class="video-layout">
+          <div class="video-stage"><div class="video-heading"><strong id="video-player-name">Выбери участника</strong><span id="video-state" role="status">Нет активного видео</span></div>
+            <img id="game-video" alt="Игровой экран участника" hidden><div id="game-empty" class="video-empty">Игровой экран появится после запуска трансляции.</div>
+          </div>
+          <div class="camera-stage"><h3>Камера участника</h3><img id="selected-camera" alt="Камера выбранного участника" hidden><div id="camera-empty" class="video-empty">Камера не передаётся.</div></div>
+        </div>
+        <div class="video-roster-wrap"><h3>Участники</h3><div id="video-roster" class="video-roster"></div></div>
+      </div>
+      <section id="camera-controls" class="camera-controls" hidden>
+        <h3>Моя камера</h3>
+        <p>Предпросмотр виден только тебе. Передача запускается отдельно и доступна только судье и администратору матча. Камера не записывается.</p>
+        <label class="consent"><input type="checkbox" id="camera-consent"> Я согласен передавать изображение с камеры судье и администратору матча</label>
+        <div class="controls camera-options"><label>Камера <select id="camera-device"><option value="">Камера по умолчанию</option></select></label>
+          <label>Размер <select id="camera-quality"><option value="360">360p</option><option value="480" selected>480p</option></select></label>
+          <label>Кадров/с <select id="camera-fps"><option value="5">5</option><option value="8">8</option><option value="10" selected>10</option></select></label>
+          <button type="button" id="camera-preview">Предпросмотр</button><button type="button" id="camera-start" disabled>Начать передачу</button><button type="button" id="camera-stop" disabled>Остановить</button>
+        </div>
+        <video id="camera-local" autoplay muted playsinline hidden></video><p id="camera-message" class="hint" role="status">Передача выключена.</p>
+      </section>
+    </section>
+    <section class="panel" id="device-panel" hidden>
+      <div class="toolbar"><h2>Оборудование</h2><select id="device" aria-label="Устройство"></select></div>
+      <p id="details">Выбери устройство на карте или в списке.</p>
+      <div class="table-wrap">
+        <table id="ports" hidden><thead><tr><th>Порт</th><th>Адрес</th><th>VLAN</th><th>Состояние</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+    <section class="panel toolbar" id="telemetry-panel" hidden>
+      <div>
+        <h2>Трафик NetLab</h2>
+        <p id="telemetry">—</p>
+        <p id="telemetry-totals"></p>
+        <p class="hint">Жёлтые стрелки показывают открытый обмен, фиолетовые — зашифрованный.</p>
+        <ul id="failures" class="failures"></ul>
+        <p class="hint">На карте подсвечены переходы, которые зарегистрировала симуляция после предыдущего обновления.</p>
+      </div>
+      <div><button type="button" id="report">Отчёт JSON</button><p id="report-result" role="status"></p></div>
+    </section>
+    <section class="panel" id="event-panel" hidden>
+      <h2>События матча</h2>
+      <ul id="events"></ul>
+    </section>
+  </main>
+</body>
+</html>

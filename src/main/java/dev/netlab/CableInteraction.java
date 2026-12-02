@@ -15,7 +15,11 @@ public final class CableInteraction {
             int power=PowerGeometry.clicked(host,event.getHitVec(),player);
             if(!host.powerLinks.containsKey(power))power=PowerGeometry.clickedFront(host,event.getHitVec(),player.getEyePosition(),event.getLevel());
             int port=CableGeometry.clickedPort(host,event.getHitVec(),player);boolean energy=host.powerLinks.containsKey(power),data=host.links.containsKey(port);
-            if(energy||data){if(!event.getLevel().isClientSide&&player.mayBuild()){if(energy)PowerSystem.disconnect(host,power,player);else host.disconnect(port,player);player.displayClientMessage(Component.literal("Кабель отключён."),true);}event.setCanceled(true);event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));return;}
+            if(energy||data){if(!event.getLevel().isClientSide&&player.mayBuild()
+                &&(!(player instanceof net.minecraft.server.level.ServerPlayer server)
+                    ||dev.netlab.cyberarena.ArenaMatchEvents.mayDisconnect(server,host,energy?power:port,energy))){
+                if(energy)PowerSystem.disconnect(host,power,player);else host.disconnect(port,player);player.displayClientMessage(Component.literal("Кабель отключён."),true);
+            }event.setCanceled(true);event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));return;}
         }
         if(event.getEntity().getItemInHand(event.getHand()).getItem() instanceof RoutedCableItem cable){
             cable.useOn(new net.minecraft.world.item.context.UseOnContext(event.getEntity(),event.getHand(),event.getHitVec()));
@@ -42,7 +46,7 @@ public final class CableInteraction {
         if(player.level().isClientSide)return true;
         if(!player.mayBuild())return true;
         if(player instanceof net.minecraft.server.level.ServerPlayer server
-                && !dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(server,device.getBlockPos()))return true;
+                && !dev.netlab.cyberarena.ArenaMatchEvents.mayDisconnect(server,device,port,false))return true;
         var peer=device.links.get(port);int color=peer.color();String name=peer.name();
         if(stack.getItem() instanceof DyeItem dye)color=dye.getDyeColor().getTextureDiffuseColor();
         else {

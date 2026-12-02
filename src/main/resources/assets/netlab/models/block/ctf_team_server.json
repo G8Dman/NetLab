@@ -1,0 +1,75 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/polished_deepslate",
+    "case": "minecraft:block/polished_deepslate",
+    "panel": "netlab:block/module_assembler_side",
+    "led": "minecraft:block/blue_concrete"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#panel",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#panel",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#panel",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#panel",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#case",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#case",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        -0.02,
+        11,
+        -0.02
+      ],
+      "to": [
+        16.02,
+        13,
+        16.02
+      ],
+      "faces": {
+        "north": {
+          "texture": "#led"
+        },
+        "south": {
+          "texture": "#led"
+        },
+        "east": {
+          "texture": "#led"
+        },
+        "west": {
+          "texture": "#led"
+        }
+      }
+    }
+  ]
+}

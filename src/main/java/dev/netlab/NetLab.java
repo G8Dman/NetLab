@@ -29,12 +29,25 @@ public final class NetLab {
             "cyber_arena_bag",()->new dev.netlab.cyberarena.ArenaBagItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<dev.netlab.cyberarena.ArenaMultiCableItem> CTF_MULTICABLE=ITEMS.register(
             "cyber_arena_multicable",()->new dev.netlab.cyberarena.ArenaMultiCableItem(new Item.Properties()));
+    public static final DeferredItem<Item> CTF_FLASH=ITEMS.register("ctf_flash_drive",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final DeferredBlock<dev.netlab.cyberarena.ArenaServerBlock> CTF_TEAM_SERVER=BLOCKS.register(
+            "ctf_team_server",()->new dev.netlab.cyberarena.ArenaServerBlock(BlockBehaviour.Properties.of().strength(3)));
+    public static final DeferredBlock<dev.netlab.cyberarena.ArenaCentralBlock> CTF_CENTRAL_SERVER=BLOCKS.register(
+            "ctf_central_server",()->new dev.netlab.cyberarena.ArenaCentralBlock(BlockBehaviour.Properties.of().strength(3)));
+    public static final DeferredItem<BlockItem> CTF_TEAM_SERVER_ITEM=ITEMS.registerSimpleBlockItem("ctf_team_server",CTF_TEAM_SERVER);
+    public static final DeferredItem<BlockItem> CTF_CENTRAL_SERVER_ITEM=ITEMS.registerSimpleBlockItem("ctf_central_server",CTF_CENTRAL_SERVER);
     public static final DeferredRegister<BlockEntityType<?>> BES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,ID);
     public static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,ID);
     public static final DeferredHolder<ArmorMaterial,ArmorMaterial> GOGGLES_MATERIAL=MATERIALS.register("diagnostic_goggles",()->new ArmorMaterial(java.util.Map.of(ArmorItem.Type.HELMET,0),0,net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER,()->net.minecraft.world.item.crafting.Ingredient.of(Items.GLASS),java.util.List.of(new ArmorMaterial.Layer(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID,"diagnostic_goggles"))),0,0));
     public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
     public static final ResourceKey<CreativeModeTab> EQUIPMENT_TAB=ResourceKey.create(Registries.CREATIVE_MODE_TAB,ResourceLocation.fromNamespaceAndPath(ID,"equipment"));
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS=DeferredRegister.create(Registries.MENU,ID);
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>,net.minecraft.world.inventory.MenuType<dev.netlab.cyberarena.ArenaBagMenu>> CTF_BAG_MENU=
+            MENUS.register("cyber_arena_bag",()->net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.netlab.cyberarena.ArenaBagMenu::new));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>,net.minecraft.world.inventory.MenuType<dev.netlab.cyberarena.ArenaMultiCableMenu>> CTF_MULTICABLE_MENU=
+            MENUS.register("cyber_arena_multicable",()->net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.netlab.cyberarena.ArenaMultiCableMenu::new));
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>,net.minecraft.world.inventory.MenuType<dev.netlab.cyberarena.ArenaServerMenu>> CTF_SERVER_MENU=
+            MENUS.register("ctf_team_server",()->new net.minecraft.world.inventory.MenuType<>(dev.netlab.cyberarena.ArenaServerMenu::new,net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES=DeferredRegister.create(Registries.RECIPE_TYPE,ID);
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS=DeferredRegister.create(Registries.RECIPE_SERIALIZER,ID);
     public static final DeferredHolder<RecipeType<?>,RecipeType<ModuleAssemblyRecipe>> MODULE_ASSEMBLY_TYPE=
@@ -94,7 +107,7 @@ public final class NetLab {
         CABLE_ITEMS.values().forEach(item->action.accept(item.get()));action.accept(POWER_CABLE.get());action.accept(WALL_POWER_CABLE.get());
     }
     public static final DeferredItem<ArmorItem> GOGGLES=ITEMS.register("diagnostic_goggles",()->new ArmorItem(GOGGLES_MATERIAL,ArmorItem.Type.HELMET,new Item.Properties().stacksTo(1)));
-    public static final Supplier<BlockEntityType<DeviceEntity>> DEVICE=BES.register("device",()->BlockEntityType.Builder.of(DeviceEntity::new,ROUTER.get(),SWITCH.get(),PC.get(),LAPTOP.get(),ACCESS_POINT.get(),TRAFFIC_CONTROLLER.get(),RACK.get(),RACK_ROUTER.get(),RACK_SWITCH.get(),ENERGY_CABINET.get(),CREATIVE_SOURCE.get()).build(null));
+    public static final Supplier<BlockEntityType<DeviceEntity>> DEVICE=BES.register("device",()->BlockEntityType.Builder.of(DeviceEntity::new,ROUTER.get(),SWITCH.get(),PC.get(),LAPTOP.get(),ACCESS_POINT.get(),TRAFFIC_CONTROLLER.get(),RACK.get(),RACK_ROUTER.get(),RACK_SWITCH.get(),ENERGY_CABINET.get(),CREATIVE_SOURCE.get(),CTF_CENTRAL_SERVER.get()).build(null));
     public static final ModConfigSpec CONFIG;
     public static final ModConfigSpec.IntValue MAX_LENGTH;
     public static final ModConfigSpec.DoubleValue LATENCY, BANDWIDTH;
@@ -117,7 +130,7 @@ public final class NetLab {
     private static DeferredBlock<net.minecraft.world.level.block.Block> materialBlock(String name,Supplier<net.minecraft.world.level.block.Block> factory){
         var block=BLOCKS.register(name,factory);ITEMS.registerSimpleBlockItem(name,block);return block;
     }
-    private static void creativeItems(CreativeModeTab.Output output) {
+    public static void creativeItems(CreativeModeTab.Output output) {
         for(var item:java.util.List.<Supplier<? extends ItemLike>>of(GUIDE,CISCIUM_ORE,DEEPSLATE_CISCIUM_ORE,RAW_CISCIUM,CISCIUM_INGOT,
             CISCIUM_BLOCK,VKUSNO_BLOCK,BASIC_BOARD,ADVANCED_BOARD,MEMORY_CARD,MODULE_ASSEMBLER,PROJECTOR,
             PORTABLE_TERMINAL,ENERGY_CABINET,CREATIVE_SOURCE,POWER_CABLE,SCREWDRIVER,ROUTER,SWITCH,PC,LAPTOP,
@@ -161,6 +174,8 @@ public final class NetLab {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PortableTerminals::tick);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PortableTerminals::clear);
         bus.addListener(PowerSystem::capabilities);
+        bus.addListener(dev.netlab.cyberarena.ArenaVideoPayload::register);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(dev.netlab.cyberarena.ArenaWeb::playerLogout);
         TABS.register(bus); bus.addListener(Packets::register);bus.addListener(TerminalPackets::register); container.registerConfig(ModConfig.Type.SERVER,CONFIG);
     }
 }

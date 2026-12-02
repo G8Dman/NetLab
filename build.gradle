@@ -108,6 +108,9 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
+            if (project.hasProperty('gameTestDirectory')) {
+                gameDirectory = file(project.property('gameTestDirectory'))
+            }
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 

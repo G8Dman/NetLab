@@ -25,6 +25,8 @@ public final class CableGeometry {
         return DeviceBlock.socketFacing(state,false,((DeviceBlock)state.getBlock()).rack);
     }
     private static Vec3 localPort(DeviceEntity device,int port){
+        if(device.getBlockState().getBlock() instanceof dev.netlab.cyberarena.ArenaCentralBlock)
+            return new Vec3(port == 0 ? .28125 : .71875, .5, 0);
         boolean rack=((DeviceBlock)device.getBlockState().getBlock()).rack;
         double height=rack&&port>=0&&port<128*RackLayout.BAY_COUNT?RackLayout.baseY(port/128)+.125:.13;
         if(!device.hasPort(port))return new Vec3(.5,height,.1);
@@ -88,6 +90,11 @@ public final class CableGeometry {
     }
     public static int clickedPort(DeviceEntity device,BlockHitResult hit){
         var at=local(device,hit.getLocation());
+        if(device.getBlockState().getBlock() instanceof dev.netlab.cyberarena.ArenaCentralBlock){
+            if(hit.getDirection()!=facing(device)||Math.abs(at.y-.5)>.14)return -1;
+            if(Math.abs(at.x-.28125)<.13)return 0;
+            return Math.abs(at.x-.71875)<.13?128:-1;
+        }
         boolean rack=((DeviceBlock)device.getBlockState().getBlock()).rack;
         int offset=rack?128*RackLayout.bayAt(at.y):0;
         var target=device.portDevice(offset);if(target==null||target.physicalPortCount()==0)return -1;

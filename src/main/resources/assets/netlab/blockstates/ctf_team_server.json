@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "netlab:block/ctf_team_server"
+    }
+  }
+}

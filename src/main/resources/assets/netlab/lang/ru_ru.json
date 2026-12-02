@@ -32,5 +32,16 @@
   "item.netlab.module_nl_packet_analyzer": "Анализатор пакетов — NL-PACKET-ANALYZER",
   "itemGroup.netlab.section.equipment": "Техника",
   "itemGroup.netlab.section.modules": "Модули",
-  "item.netlab.cyber_arena_wand": "Топор разметки Cyber Arena"
+  "item.netlab.cyber_arena_wand": "Топор разметки Cyber Arena",
+  "block.netlab.ctf_team_server": "Командный CTF-сервер",
+  "block.netlab.ctf_central_server": "Центральный CTF-сервер",
+  "item.netlab.ctf_flash_drive": "Пустая CTF-флешка",
+  "netlab.ctf.server.title": "CTF-сервер · %s",
+  "netlab.ctf.server.submit": "Сдать флаг",
+  "netlab.ctf.server.phase": "Фаза %s",
+  "netlab.ctf.server.flag.recorded": "Соперник записал ваш флаг",
+  "netlab.ctf.server.flag.available": "Ваш флаг защищён",
+  "netlab.ctf.server.denied": "Сервер доступен своей команде во время матча",
+  "netlab.ctf.server.central": "Центральная служба Cyber Arena",
+  "netlab.ctf.flash.recorded": "CTF-флешка с флагом"
 }

@@ -24,7 +24,12 @@ public final class Client {
         e.registerBlockEntityRenderer(NetLab.PROJECTOR_ENTITY.get(),ProjectorRenderer::new);
     }
     @SubscribeEvent public static void disconnected(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e){ProjectorRenderer.reset();}
-    @SubscribeEvent public static void menus(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event){event.register(NetLab.MODULE_ASSEMBLER_MENU.get(),ModuleAssemblerScreen::new);}
+    @SubscribeEvent public static void menus(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event){
+        event.register(NetLab.MODULE_ASSEMBLER_MENU.get(),ModuleAssemblerScreen::new);
+        event.register(NetLab.CTF_SERVER_MENU.get(),ArenaServerScreen::new);
+        event.register(NetLab.CTF_BAG_MENU.get(),ArenaBagScreen::new);
+        event.register(NetLab.CTF_MULTICABLE_MENU.get(),ArenaMultiCableScreen::new);
+    }
     @SubscribeEvent public static void gui(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event){
         event.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(NetLab.ID,"diagnostics"),DiagnosticsOverlay::render);
     }

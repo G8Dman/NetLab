@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "netlab:block/ctf_central_server"
+    },
+    "facing=east": {
+      "model": "netlab:block/ctf_central_server",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "netlab:block/ctf_central_server",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "netlab:block/ctf_central_server",
+      "y": 270
+    }
+  }
+}

@@ -32,5 +32,16 @@
   "item.netlab.module_nl_packet_analyzer": "Packet Analyzer — NL-PACKET-ANALYZER",
   "itemGroup.netlab.section.equipment": "Equipment",
   "itemGroup.netlab.section.modules": "Modules",
-  "item.netlab.cyber_arena_wand": "CTF Region Wand"
+  "item.netlab.cyber_arena_wand": "CTF Region Wand",
+  "block.netlab.ctf_team_server": "Team CTF Server",
+  "block.netlab.ctf_central_server": "Central CTF Server",
+  "item.netlab.ctf_flash_drive": "Blank CTF Flash Drive",
+  "netlab.ctf.server.title": "CTF Server · %s",
+  "netlab.ctf.server.submit": "Submit flag",
+  "netlab.ctf.server.phase": "Phase %s",
+  "netlab.ctf.server.flag.recorded": "Opponent recorded your flag",
+  "netlab.ctf.server.flag.available": "Your flag is protected",
+  "netlab.ctf.server.denied": "Only your own team can use this server during a match",
+  "netlab.ctf.server.central": "Cyber Arena central service",
+  "netlab.ctf.flash.recorded": "CTF Flash Drive with Flag"
 }

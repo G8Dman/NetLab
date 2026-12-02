@@ -21,6 +21,13 @@ public final class UpdateRuntimeCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        Path artifact = Path.of(args[0]);
+        String releaseVersion;
+        try (var jar = new java.util.jar.JarFile(artifact.toFile())) {
+            releaseVersion = jar.getManifest().getMainAttributes().getValue("NetLab-Version");
+        }
+        check(releaseVersion != null && !releaseVersion.isBlank(), "release version exists in the JAR manifest");
+        if (args.length > 1) check(releaseVersion.equals(args[1]), "packaged JAR has the expected release version");
         String digest="sha256:"+"1".repeat(64), minecraft="1.21.1";
         String releases="["+String.join(",",release("0.27.0-alpha",minecraft,digest),
                 release("0.27.0",minecraft,digest),release("0.29.0","1.21.2",digest),
@@ -34,9 +41,9 @@ public final class UpdateRuntimeCheck {
             var staged=root.resolve("new.pending");
             var backup=root.resolve("old.jar.bak");
             Files.writeString(current,"previous");
-            byte[] newer=Files.readAllBytes(Path.of(args[0]));
+            byte[] newer=Files.readAllBytes(artifact);
             Files.write(staged,newer);
-            check(GitHubUpdates.unified(staged,"0.26.0-alpha",minecraft),"packaged JAR declares the version and Minecraft target");
+            check(GitHubUpdates.unified(staged,releaseVersion,minecraft),"packaged JAR declares the version and Minecraft target");
             try{
                 UpdateInstaller.replace(current,staged,backup,"0".repeat(64));
                 throw new AssertionError("bad checksum accepted");
@@ -48,7 +55,7 @@ public final class UpdateRuntimeCheck {
                     backup.toString(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(newer)))
                     .inheritIO().start();
             check(proc.waitFor(30,TimeUnit.SECONDS)&&proc.exitValue()==0,"installer subprocess exits successfully");
-            check(GitHubUpdates.unified(current,"0.26.0-alpha",minecraft)&&Files.readString(backup).equals("previous")
+            check(GitHubUpdates.unified(current,releaseVersion,minecraft)&&Files.readString(backup).equals("previous")
                     &&!Files.exists(staged),"one atomic replacement and a restorable backup");
         }finally{
             try(var paths=Files.walk(root)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}

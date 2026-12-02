@@ -12,8 +12,11 @@ public final class ApplicationTransport {
     private static String ip(Device d){return d.ports.get(d.kind.equals("pc")?Wireless.clientPort(d):0).ip;}
     public record Endpoint(DeviceEntity host,int slot){public Device device(){return host.bayDevice(slot);}public long id(){return host.slotId(slot);}}
     public record Capture(ServerLevel level,long from,int fromPort,long to,int toPort,byte[] bytes,boolean encrypted){}
+    /** Metadata only: emitted when an application delivery attempt reaches its final result. */
+    public record Delivery(ServerLevel level,long from,long to,long startedAt,long completedAt,boolean success,String reason,boolean encrypted){}
     public record Receipt(boolean success,String status,boolean encrypted,byte[] payload,List<Long> path){}
     public static final List<java.util.function.Consumer<Capture>> OBSERVERS=new CopyOnWriteArrayList<>();
+    public static final List<java.util.function.Consumer<Delivery>> DELIVERY_OBSERVERS=new CopyOnWriteArrayList<>();
     private static CompletableFuture<Receipt> fail(String message){return CompletableFuture.completedFuture(new Receipt(false,message,false,new byte[0],List.of()));}
     @Deprecated public static Receipt send(ServerLevel level,DeviceEntity source,DeviceEntity destination,byte[] payload,boolean requireVpn){return new Receipt(false,"Обнови дополнение: передача теперь использует sendAsync и очередь симуляции",false,new byte[0],List.of());}
     public static CompletableFuture<Receipt> sendAsync(ServerLevel level,DeviceEntity source,DeviceEntity destination,byte[] payload,boolean requireVpn){
@@ -30,6 +33,22 @@ public final class ApplicationTransport {
     }
     /** Media may use UDP; delivery still obeys link queues, ACLs and router VPNs. */
     public static CompletableFuture<Receipt> sendAsync(ServerLevel level,Endpoint source,Endpoint destination,byte[] payload,boolean requireVpn,TrafficMark mark,int destinationPort,String protocol){
+        if (DELIVERY_OBSERVERS.isEmpty()) return sendInternal(level,source,destination,payload,requireVpn,mark,destinationPort,protocol);
+        long startedAt = System.currentTimeMillis();
+        long from = source.id(), to = destination.id();
+        return sendInternal(level,source,destination,payload,requireVpn,mark,destinationPort,protocol)
+                .whenComplete((receipt, error) -> {
+                    boolean success = error == null && receipt != null && receipt.success();
+                    String reason = error != null ? error.getClass().getSimpleName()
+                            : receipt == null ? "No delivery result" : success ? "" : receipt.status();
+                    var event = new Delivery(level, from, to, startedAt, System.currentTimeMillis(),
+                            success, reason, receipt != null && receipt.encrypted());
+                    for (var observer : DELIVERY_OBSERVERS) {
+                        try { observer.accept(event); } catch (RuntimeException ignored) {}
+                    }
+                });
+    }
+    private static CompletableFuture<Receipt> sendInternal(ServerLevel level,Endpoint source,Endpoint destination,byte[] payload,boolean requireVpn,TrafficMark mark,int destinationPort,String protocol){
         if(!java.util.Set.of("tcp","udp").contains(protocol))return fail("TCP or UDP required");
         if(destinationPort<1||destinationPort>65535)return fail("Invalid destination port");
         var sourceDevice=source.device();var destinationDevice=destination.device();
@@ -59,7 +78,9 @@ public final class ApplicationTransport {
                 if(!e.protocol().startsWith("SPAN/")&&path.contains(e.from().device())&&path.contains(e.to().device()))guards.add(valid);
                 Simulation.after(level,e.finish(),()->{if(valid.getAsBoolean())for(var observer:OBSERVERS)observer.accept(capture);return true;});
             }
-            if(!delivery.result().success()||delivery.destination()!=to)return fail(delivery.result().text());
+            if(!delivery.result().success()||delivery.destination()!=to)
+                return CompletableFuture.completedFuture(new Receipt(false,delivery.result().text(),
+                        protectedDelivery&&transform.completed(),new byte[0],List.of()));
             guards.addAll(n.deliveryGuards);
             return Simulation.after(level,n.cursor,()->{
                 if(source.host.isRemoved()||destination.host.isRemoved()||source.device()!=sourceDevice||destination.device()!=destinationDevice||!ip(sourceDevice).equals(sourceIp)||!ip(destinationDevice).equals(ip)||guards.stream().anyMatch(g->!g.getAsBoolean()))return new Receipt(false,"Cable, device or destination changed during transmission",protectedDelivery,new byte[0],path);

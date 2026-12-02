@@ -58,7 +58,7 @@ public final class ArenaMapCommands {
                         .then(argument("key", StringArgumentType.word()).executes(context ->
                                 preview((ServerPlayer) context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "key")))))
                 .then(literal("cancel").executes(context -> cancel((ServerPlayer) context.getSource().getPlayerOrException())));
-        event.getDispatcher().register(literal("netlab").then(literal("ctf").requires(source -> source.hasPermission(2)).then(mapCommands)));
+        event.getDispatcher().register(literal("netlab").then(literal("ctf").then(mapCommands)));
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> axisCommands() {

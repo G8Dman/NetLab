@@ -24,7 +24,10 @@ public class DeviceEntity extends BlockEntity {
   public long selectedId(UUID player){return slotId(selectedSlots.getOrDefault(player,0));}
   public long slotId(int slot){return RackAddress.id(worldPosition,slot);}
   public int bayOf(long id){return id==slotId(2)?2:id==slotId(1)?1:0;}
-  public int bayCount(){return getBlockState().getBlock() instanceof DeviceBlock block&&block.rack?RackLayout.BAY_COUNT:1;}
+  public int bayCount(){
+    if(getBlockState().getBlock() instanceof dev.netlab.cyberarena.ArenaCentralBlock)return 2;
+    return getBlockState().getBlock() instanceof DeviceBlock block&&block.rack?RackLayout.BAY_COUNT:1;
+  }
   public Device bayDevice(int bay){
     return switch(bay){case 0->device;case 1->upperDevice;case 2->middleDevice;default->null;};
   }
@@ -143,6 +146,11 @@ public class DeviceEntity extends BlockEntity {
   protected DeviceEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type,BlockPos p,BlockState s){
     super(type,p,s);
     device = new Device(((DeviceBlock) s.getBlock()).kind);
+    if(s.getBlock() instanceof dev.netlab.cyberarena.ArenaCentralBlock){
+      upperDevice = new Device(device.kind);
+      device.hostname = "CTF-A";
+      upperDevice.hostname = "CTF-B";
+    }
     if(device.kind.equals("pc"))Hardware.initializeHost(device,s.getBlock()==NetLab.LAPTOP.get());
     if(s.getBlock()==NetLab.LAPTOP.get())Hardware.addLaptopHdmi(device);
     if(device.kind.equals("router")||device.kind.equals("switch")||device.kind.equals("traffic"))Hardware.ensure(device);
@@ -218,7 +226,8 @@ public class DeviceEntity extends BlockEntity {
     if(getBlockState().getBlock()==NetLab.LAPTOP.get()&&Hardware.addLaptopHdmi(device))setChanged();
     if(device.kind.equals("router")||device.kind.equals("switch")||device.kind.equals("traffic"))Hardware.ensure(device);
     PowerSystem.prepare(device);
-    upperDevice=readRackDevice(tag,"upperDevice");
+    if(tag.contains("upperDevice")||!(getBlockState().getBlock() instanceof dev.netlab.cyberarena.ArenaCentralBlock))
+      upperDevice=readRackDevice(tag,"upperDevice");
     middleDevice=readRackDevice(tag,"middleDevice");
     if(level==null||!level.isClientSide)for(int bay=0;bay<bayCount();bay++){var board=bayDevice(bay);if(board!=null)MemoryCards.migrate(board);}
     links.clear();
@@ -244,6 +253,13 @@ public class DeviceEntity extends BlockEntity {
       if (board!=null) StoredJson.put(tag,DEVICE_TAGS.get(bay),GSON.toJson(saved?MemoryCards.saved(board):board));
     }
   }
+  /** Server-side rollback snapshot includes the current configuration of each installed device. */
+  public CompoundTag saveArenaSnapshot(HolderLookup.Provider registries) {
+    var tag = saveWithFullMetadata(registries);
+    writeDevices(tag, false);
+    return tag;
+  }
+
   @Override
   public CompoundTag getUpdateTag(HolderLookup.Provider r) {
     var tag=saveWithoutMetadata(r);writeDevices(tag,false);return MemoryCards.publicTag(tag);

@@ -51,6 +51,24 @@ public final class Wireless implements Serializable {
             double distance=origin.distance(positions.get(id));if(distance<=state(d).range)out.add(new Candidate(id,state(d).ssid,state(d).security,state(d).channel,Math.max(1,(int)(100*(1-distance/(state(d).range+1)))),distance));});
         out.sort(Comparator.comparingInt(Candidate::signal).reversed().thenComparingLong(Candidate::id));return out;
     }
+    public static void addAssociatedLinks(Network network, Map<Long, Position> positions) {
+        for (var entry : network.devices.entrySet()) {
+            long clientId = entry.getKey();
+            var client = entry.getValue();
+            if (!client.kind.equals("pc") || client.wireless == null) continue;
+            long accessPointId = client.wireless.associated;
+            var accessPoint = network.devices.get(accessPointId);
+            var origin = positions.get(clientId);
+            var destination = positions.get(accessPointId);
+            if (accessPoint == null || accessPoint.wireless == null || origin == null || destination == null
+                    || !authenticated(client, accessPoint)) continue;
+            double distance = origin.distance(destination);
+            if (distance <= accessPoint.wireless.range)
+                network.wires.add(new Network.Wire(new Network.Endpoint(clientId, radio(client)),
+                        new Network.Endpoint(accessPointId, radio(accessPoint)), distance, "wifi"));
+        }
+    }
+
     public static void rebuild(Network n,Map<Long,Position> positions){
         n.wires.removeIf(w->w.type().equals("wifi"));
         for(var entry:n.devices.entrySet()){

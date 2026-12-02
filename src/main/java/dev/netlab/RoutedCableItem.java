@@ -40,6 +40,11 @@ public abstract class RoutedCableItem extends Item {
     protected abstract int color();
     public final void clear(){pending.clear();}
     public final void clear(UUID player){pending.remove(player);}
+    private boolean handles(ItemStack stack) {
+        return stack.getItem() == this || this == NetLab.POWER_CABLE.get()
+                && stack.getItem() instanceof dev.netlab.cyberarena.ArenaMultiCableItem
+                && dev.netlab.cyberarena.ArenaMultiCableItem.type(stack).equals("power");
+    }
     private static void message(Player player,String text){player.displayClientMessage(Component.literal(text),true);}
     private DeviceEntity source(Level level,Pending first){
         return level.hasChunkAt(first.pos)&&level.getBlockEntity(first.pos) instanceof DeviceEntity h
@@ -53,7 +58,7 @@ public abstract class RoutedCableItem extends Item {
             if(player==null||!player.level().dimension().equals(first.level)||player.level().getGameTime()<first.touched||player.level().getGameTime()-first.touched>12000){iterator.remove();continue;}
             var level=player.serverLevel();if(!level.hasChunkAt(first.pos))continue;
             var h=source(level,first);if(h==null){iterator.remove();continue;}
-            if(player.getMainHandItem().getItem()!=this&&player.getOffhandItem().getItem()!=this)continue;
+            if(!handles(player.getMainHandItem())&&!handles(player.getOffhandItem()))continue;
             var aimed=aimedPath(player,h,first.port,first.anchors,first.assisted);
             var route=aimed==null?path(h,first.port,h,first.port,first.anchors):aimed;
             int stop=aimed==null?route.size()-2:route.size();
@@ -69,11 +74,24 @@ public abstract class RoutedCableItem extends Item {
         var player=context.getPlayer();var level=context.getLevel();if(player==null)return InteractionResult.PASS;
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!player.mayBuild())return InteractionResult.CONSUME;
+        var tool=context.getItemInHand().getItem();
+        if(tool instanceof dev.netlab.cyberarena.ArenaMultiCableItem multi && player instanceof ServerPlayer server
+            &&(!dev.netlab.cyberarena.ArenaMatchEvents.competitionCable(server,multi)
+              ||!dev.netlab.cyberarena.ArenaMatchEvents.cableModeAllowed(server,dev.netlab.cyberarena.ArenaMultiCableItem.type(context.getItemInHand()))))
+            return InteractionResult.CONSUME;
+        if(this instanceof dev.netlab.cyberarena.ArenaMultiCableItem
+            &&dev.netlab.cyberarena.ArenaMultiCableItem.type(context.getItemInHand()).equals("power"))
+            return NetLab.POWER_CABLE.get().useOn(context);
         long now=level.getGameTime();pending.values().removeIf(first->now<first.touched||now-first.touched>12000);
         var h=level.getBlockEntity(context.getClickedPos()) instanceof DeviceEntity d?d:null;
+        if(player instanceof ServerPlayer server&&h!=null
+            &&!dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(server,h.getBlockPos()))return InteractionResult.CONSUME;
         var hit=new BlockHitResult(context.getClickLocation(),context.getClickedFace(),context.getClickedPos(),false);
         int port=h==null?-1:pick(h,hit,player);
         if(player.isShiftKeyDown()){
+            if(port>=0&&player instanceof ServerPlayer server
+                &&!dev.netlab.cyberarena.ArenaMatchEvents.mayDisconnect(server,h,port,this instanceof PowerCableItem))
+                return InteractionResult.CONSUME;
             clear(player.getUUID());if(port>=0)disconnect(h,port,player);
             message(player,port>=0?"Кабель отключён; выбор очищен.":"Прокладка отменена; выбор очищен.");return InteractionResult.CONSUME;
         }
@@ -108,7 +126,16 @@ public abstract class RoutedCableItem extends Item {
         }
         var start=source(level,first);
         if(start==null){clear(player.getUUID());message(player,"Начальный разъём выгружен, заменён или занят. Начни маршрут заново.");return InteractionResult.CONSUME;}
-        var result=connect(start,first.port,h,port,first.anchors,first.assisted||assisted(h,hit),context.getItemInHand());if(result.success){CableInventory.install(start,first.port,h,port,context.getItemInHand(),player.isCreative());if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!player.isCreative(),"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);clear(player.getUUID());}message(player,result.message);
+        if(player instanceof ServerPlayer server&&!dev.netlab.cyberarena.ArenaMatchEvents.equipmentAllowed(server,start.getBlockPos())){
+            clear(player.getUUID());return InteractionResult.CONSUME;
+        }
+        var result=connect(start,first.port,h,port,first.anchors,first.assisted||assisted(h,hit),context.getItemInHand());if(result.success){
+            boolean reusable=player.isCreative()||player instanceof ServerPlayer server
+                &&tool instanceof RoutedCableItem cable&&dev.netlab.cyberarena.ArenaMatchEvents.competitionCable(server,cable);
+            CableInventory.install(start,first.port,h,port,context.getItemInHand(),reusable,this instanceof PowerCableItem);
+            if(player instanceof ServerPlayer p)dev.netlab.api.LearningEvents.emit(p,"cable.connect",start,first.port/128,"port",first.port,"anchors",first.anchors.size(),"consumed",!reusable,"power",this instanceof PowerCableItem,"peer",h.getBlockPos().asLong(),"peerPort",port);
+            clear(player.getUUID());
+        }message(player,result.message);
         return InteractionResult.CONSUME;
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand){

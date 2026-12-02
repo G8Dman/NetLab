@@ -36,6 +36,11 @@ public final class ArenaTerrainSmokeGameTests {
         var oneStone = oneMin;
         var oneChest = oneMin.offset(1, 1, 1);
         var oneMarker = oneMax.offset(1, 0, 0);
+        var oneSwitch = oneMax;
+        setFixture(level, oneSwitch, NetLab.SWITCH.get().defaultBlockState());
+        var originalSwitch = (dev.netlab.DeviceEntity) level.getBlockEntity(oneSwitch);
+        originalSwitch.device.hostname = "ctf-before";
+        require(!dev.netlab.MemoryCards.present(originalSwitch.device), "fixture switch uses only its live configuration");
         setFixture(level, oneStone, Blocks.STONE.defaultBlockState());
         placeChest(level, oneChest, Items.DIAMOND, 3);
         setFixture(level, oneMarker, Blocks.DIRT.defaultBlockState());
@@ -45,12 +50,16 @@ public final class ArenaTerrainSmokeGameTests {
             require(progress.totalBatches() == 1 && progress.completedBatches() == 1,
                     "single-section snapshot completes in one durable batch");
             setFixture(level, oneStone, Blocks.DIRT.defaultBlockState());
+            setFixture(level, oneSwitch, Blocks.AIR.defaultBlockState());
             placeChest(level, oneChest, Items.COAL, 11);
             setFixture(level, oneMarker, Blocks.GOLD_BLOCK.defaultBlockState());
             restore(h, level, oneId, 1, () -> {
                 require(level.getBlockState(oneStone).is(Blocks.STONE), "one-batch restore returns the stone block");
                 require(chestHas(level, oneChest, Items.DIAMOND, 3), "one-batch restore returns chest inventory NBT");
                 require(level.getBlockState(oneMarker).is(Blocks.GOLD_BLOCK), "restore leaves the outside marker changed");
+                require(level.getBlockEntity(oneSwitch) instanceof dev.netlab.DeviceEntity restored
+                                && restored.device.hostname.equals("ctf-before"),
+                        "arena reset recovers the original cardless switch running configuration");
 
                 var twoMin = new BlockPos(sx + 15, sy + 2, sz + 2);
                 var twoMax = new BlockPos(sx + 16, sy + 2, sz + 2);
